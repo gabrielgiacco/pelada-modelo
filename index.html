@@ -579,7 +579,7 @@
     </section>
 
     <!-- Avisos -->
-    <div class="aviso" id="bannerAlerta3Jogo"><span data-icone="alert-triangle" data-tam="16"></span>Partida decisiva: o time com 2 vitórias sai nesta partida.</div>
+    <div class="aviso" id="bannerAlerta3Jogo"><span data-icone="alert-triangle" data-tam="16"></span><span id="bannerAlerta3JogoTexto">Partida decisiva: o time com 2 vitórias sai nesta partida.</span></div>
     <div class="aviso info" id="bannerLotacao"><span data-icone="alert-triangle" data-tam="16"></span><span id="bannerLotacaoTexto">Limite de 20 atletas atingido (5 times).</span></div>
 
     <!-- Partida atual -->
@@ -706,7 +706,7 @@
 
     // Versão do app: celular com versão velha aberta recarrega sozinho quando outro aparelho já está na nova
     // (evita regra antiga — ex.: tempo/gols — atropelar a pelada). Aumente a cada mudança de regra.
-    const VERSAO_APP = 4;
+    const VERSAO_APP = 5;
     function versaoMaisNova(estado) {
       if (estado && estado.versaoApp > VERSAO_APP) {
         try {
@@ -877,9 +877,15 @@
       porTime: '5',   // jogadores por time (futsal 4x4/5x5, society 5x5/6x6...)
       minutos: '7',   // duração de cada partida
       gols: '2',      // gols que encerram a partida ('0' = sem limite, só o tempo)
+      limiteSeguidas: '3',   // vitórias seguidas até sair ('0' = sem limite, fica até perder)
+      saidaLimite: 'ambos',  // ao bater o limite: 'ambos' saem (entram 2 novos) | 'vencedor' sai e o perdedor fica
+      goleada: '0',          // vitória por X+ gols de diferença não conta no limite ('0' = desligado)
+      empate: 'ambos',       // 'ambos' saem (par ou ímpar) | 'antigo' sai quem está há mais partidas em quadra
       maxTimes: '5'   // limite de times da pelada ('0' = sem limite)
     };
     function porTime() { return Math.max(2, parseInt(config.porTime, 10) || 5); }
+    function limiteSeguidas() { const n = parseInt(config.limiteSeguidas, 10); return n > 0 ? n : Infinity; }
+    function plural2(n, um, varios) { return `${n} ${n === 1 ? um : varios}`; }
     function limiteAtletas() { const m = parseInt(config.maxTimes, 10) || 0; return m > 0 ? m * porTime() : Infinity; }
     let config = Object.assign({}, CONFIG_PADRAO);
     try { config = Object.assign({}, CONFIG_PADRAO, JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}); } catch (e) {}
@@ -1016,6 +1022,21 @@
         <label class="cfg-campo"><span>Gols para encerrar a partida</span><select id="${p}gols">
           ${[1, 2, 3, 4, 5, 0].map(n => `<option value="${n}"${String(n) === String(config.gols) ? ' selected' : ''}>${n ? `${n} ${n === 1 ? 'gol' : 'gols'}` : 'Sem limite (só o tempo)'}</option>`).join('')}
         </select></label>
+        <div class="rotulo" style="margin-top:20px">Regras da quadra</div>
+        <label class="cfg-campo"><span>Máximo de vitórias seguidas</span><select id="${p}limiteSeguidas">
+          ${[1, 2, 3, 4, 5, 6, 0].map(n => `<option value="${n}"${String(n) === String(config.limiteSeguidas) ? ' selected' : ''}>${n ? `${n} ${n === 1 ? 'vitória' : 'vitórias'} e sai` : 'Sem limite (fica até perder)'}</option>`).join('')}
+        </select></label>
+        <label class="cfg-campo"><span>Ao bater o limite</span><select id="${p}saidaLimite">
+          <option value="ambos"${config.saidaLimite !== 'vencedor' ? ' selected' : ''}>Saem os dois times (entram 2 novos)</option>
+          <option value="vencedor"${config.saidaLimite === 'vencedor' ? ' selected' : ''}>Só o vencedor sai (o perdedor fica)</option>
+        </select></label>
+        <label class="cfg-campo"><span>Goleada</span><select id="${p}goleada">
+          ${[['0', 'Normal (toda vitória conta)'], ['2', 'Vitória por 2+ gols não conta (time continua)'], ['3', 'Vitória por 3+ gols não conta (time continua)']].map(([v, t]) => `<option value="${v}"${v === String(config.goleada) ? ' selected' : ''}>${t}</option>`).join('')}
+        </select></label>
+        <label class="cfg-campo"><span>Empate</span><select id="${p}empate">
+          <option value="ambos"${config.empate !== 'antigo' ? ' selected' : ''}>Saem os dois (par ou ímpar decide a ordem)</option>
+          <option value="antigo"${config.empate === 'antigo' ? ' selected' : ''}>Sai quem está há mais tempo em quadra</option>
+        </select></label>
         <label class="cfg-campo"><span>Limite de times na pelada</span><select id="${p}maxTimes">
           ${[0, 2, 3, 4, 5, 6, 7, 8, 10].map(n => `<option value="${n}"${String(n) === String(config.maxTimes) ? ' selected' : ''}>${n ? n + ' times' : 'Sem limite'}</option>`).join('')}
         </select></label>
@@ -1035,7 +1056,7 @@
     function lerConfigForm(idAlvo) {
       const p = idAlvo + '_';
       const val = k => { const e = document.getElementById(p + k); return e ? e.value.trim() : ''; };
-      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor', 'porTime', 'maxTimes', 'minutos', 'gols'].forEach(k => { config[k] = val(k); });
+      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor', 'porTime', 'maxTimes', 'minutos', 'gols', 'limiteSeguidas', 'saidaLimite', 'goleada', 'empate'].forEach(k => { config[k] = val(k); });
       const cor = document.querySelector(`#${idAlvo}_cores .cfg-cor.ativa`);
       if (cor) config.cor = cor.dataset.cor;
     }
@@ -2170,10 +2191,9 @@
       if (!rodando) {
         if (times.length >= 2) {
           let t1 = times[0]; let t2 = times[1];
-          if ((t1.partidasSeguidas || 0) === 2) {
-            alert(`⚠️ ATENÇÃO: ${nomeTime(t1.id)} vai para a 3ª partida seguida e sairá após esta rodada!`);
-          } else if ((t2.partidasSeguidas || 0) === 2) {
-            alert(`⚠️ ATENÇÃO: ${nomeTime(t2.id)} vai para a 3ª partida seguida e sairá após esta rodada!`);
+          const decisivo = timeNaDecisiva(t1) ? t1 : timeNaDecisiva(t2) ? t2 : null;
+          if (decisivo && tempoRestanteSeg >= duracaoJogoSeg()) {
+            alert(`⚠️ ATENÇÃO: ${nomeTime(decisivo.id)} vai para a ${limiteSeguidas()}ª partida seguida e sai se vencer esta!`);
           }
         }
 
@@ -2566,9 +2586,13 @@
     }
 
     function renderBadgePartidas(qtd) {
-      if (qtd === 2) return `<span class="selo alerta">3º jogo · último</span>`;
-      return `<span class="selo">${qtd}/3 jogos</span>`;
+      const L = limiteSeguidas();
+      if (L === Infinity) return qtd > 0 ? `<span class="selo">${plural2(qtd, 'vitória seguida', 'vitórias seguidas')}</span>` : '';
+      if (L > 1 && qtd === L - 1) return `<span class="selo alerta">${L}º jogo · último</span>`;
+      return `<span class="selo">${qtd}/${L} jogos</span>`;
     }
+    // Time em quadra que sai se vencer esta partida (null = nenhum)
+    function timeNaDecisiva(t) { const L = limiteSeguidas(); return L !== Infinity && L > 1 && (t.partidasSeguidas || 0) === L - 1; }
 
     // ----- CORES DOS TIMES (o admin escolhe após o sorteio) -----
     const CORES = {
@@ -2777,7 +2801,13 @@
 
       if (times.length >= 2) {
         const timeA = times[0]; const timeB = times[1];
-        if (timeA.partidasSeguidas === 2 || timeB.partidasSeguidas === 2) temTimeNo3Jogo = true;
+        if (timeNaDecisiva(timeA) || timeNaDecisiva(timeB)) {
+          temTimeNo3Jogo = true;
+          const L = limiteSeguidas(), g = parseInt(config.goleada, 10) || 0;
+          document.getElementById('bannerAlerta3JogoTexto').innerText =
+            `Partida decisiva: o time com ${plural2(L - 1, 'vitória', 'vitórias')} sai se vencer` +
+            (g ? ` (por menos de ${g} gols de diferença).` : '.');
+        }
         const nomeA = CORES[corDoTime(timeA.id)].nome, nomeB = CORES[corDoTime(timeB.id)].nome;
 
         areaJogo.innerHTML = renderPlacar(timeA, timeB) + renderCartaoTime(0) + renderCartaoTime(1);
@@ -2935,7 +2965,10 @@
         derrotasJogadores[jogador] = (derrotasJogadores[jogador] || 0) + 1;
       });
 
-      vencedor.partidasSeguidas = (vencedor.partidasSeguidas || 0) + 1;
+      // Goleada (se ligada na Config) não conta para o limite: o time continua
+      const margemGoleada = parseInt(config.goleada, 10) || 0;
+      const foiGoleada = margemGoleada > 0 && (golsVenc - golsPerd) >= margemGoleada;
+      if (!foiGoleada) vencedor.partidasSeguidas = (vencedor.partidasSeguidas || 0) + 1;
       perdedor.partidasSeguidas = 0;
 
       const corVenc = CORES[corDoTime(vencedor.id)];
@@ -2946,8 +2979,15 @@
         cor: corVenc.dot
       };
 
-      if (vencedor.partidasSeguidas >= 3) {
-        evVitoria.sub = '3 vitórias seguidas · entram 2 times novos';
+      if (foiGoleada) evVitoria.sub += ' · goleada, continua';
+      const L = limiteSeguidas();
+      if (vencedor.partidasSeguidas >= L && config.saidaLimite === 'vencedor') {
+        // Bateu o limite: só o vencedor sai, o perdedor fica para o próximo
+        evVitoria.sub = `${plural2(L, 'vitória seguida', 'vitórias seguidas')} · vencedor sai`;
+        vencedor.partidasSeguidas = 0;
+        times.push(times.splice(indexVencedor, 1)[0]);
+      } else if (vencedor.partidasSeguidas >= L) {
+        evVitoria.sub = `${plural2(L, 'vitória seguida', 'vitórias seguidas')} · entram 2 times novos`;
         vencedor.partidasSeguidas = 0;
 
         let tA = times.shift();
@@ -2969,8 +3009,13 @@
 
     function empate() {
       if (times.length < 2) return;
-      // Pergunta ao admin quem vai na frente (o par ou ímpar é decidido na quadra)
       const timeA = times[0], timeB = times[1];
+      // Regra "sai quem está há mais tempo": se um tem mais partidas seguidas, ele sai direto
+      if (config.empate === 'antigo') {
+        const pa = timeA.partidasSeguidas || 0, pb = timeB.partidasSeguidas || 0;
+        if (pa !== pb) return empateSaiUm(pa > pb ? 0 : 1);
+      }
+      // Pergunta ao admin quem vai na frente (o par ou ímpar é decidido na quadra)
       const cont = document.getElementById('empateBotoes');
       if (cont) {
         cont.innerHTML =
@@ -2979,6 +3024,23 @@
           `<button class="btn-bloco" style="background:transparent; color:var(--mu);" onclick="fecharEmpateModal()">Cancelar</button>`;
       }
       document.getElementById('empateModal').classList.add('aberto');
+    }
+
+    // Empate em que só um time sai (o que estava há mais partidas); o outro fica em quadra
+    function empateSaiUm(indexSai) {
+      snapshotEstado();
+      const idA = times[0].id, idB = times[1].id;
+      golsTime[idA] = (golsTime[idA] || 0) + golsA;
+      golsTime[idB] = (golsTime[idB] || 0) + golsB;
+      const sai = times.splice(indexSai, 1)[0];
+      sai.partidasSeguidas = 0;
+      times.push(sai);
+      const evEmpate = { tipo: 'empate', titulo: 'EMPATE', sub: `${nomeTime(idA)} ${golsA} × ${golsB} ${nomeTime(idB)} · sai ${nomeTime(sai.id)}`, cor: '#f5f5f5' };
+      golsA = 0; golsB = 0; golsPartida = {};
+      registrarEventos([evEmpate]);
+      resetTimer();
+      atualizarTela();
+      salvarEstado();
     }
 
     function fecharEmpateModal() {
