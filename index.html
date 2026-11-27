@@ -706,7 +706,7 @@
 
     // Versão do app: celular com versão velha aberta recarrega sozinho quando outro aparelho já está na nova
     // (evita regra antiga — ex.: tempo/gols — atropelar a pelada). Aumente a cada mudança de regra.
-    const VERSAO_APP = 3;
+    const VERSAO_APP = 4;
     function versaoMaisNova(estado) {
       if (estado && estado.versaoApp > VERSAO_APP) {
         try {
@@ -777,9 +777,10 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(estado)); } catch (e) {}
     }
     function aplicarDadosServidor(r) {
-      if (r.config) { config = Object.assign({}, CONFIG_PADRAO, r.config); salvarConfigLocal(); }
+      if (r.config) adotarConfig(r.config);
       if (Array.isArray(r.historico)) gravarHistoricoLocal(r.historico);
       if (r.estado && versaoMaisNova(r.estado)) return;
+      if (r.estado && r.estado.cfg) adotarConfig(r.estado.cfg);
       if (r.estado) {
         sincronizando = true; aplicarEstado(r.estado); sincronizando = false;
         marcarEventoVisto(r.estado.ultimoEvento);
@@ -824,7 +825,7 @@
           if (payload && payload.dados) { receberEstadoRemoto(payload.dados); guardarEstadoLocal(payload.dados); }
         })
         .on('broadcast', { event: 'config' }, ({ payload }) => {
-          if (payload && payload.dados) { config = Object.assign({}, CONFIG_PADRAO, payload.dados); salvarConfigLocal(); aplicarConfig(); }
+          if (payload && payload.dados && adotarConfig(payload.dados)) aplicarConfig();
         })
         .on('broadcast', { event: 'historico' }, ({ payload }) => {
           if (payload && Array.isArray(payload.dados)) gravarHistoricoLocal(payload.dados);
@@ -887,8 +888,19 @@
       try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch (e) {}
     }
     function salvarConfig() {
+      config.ts = agora();   // marca quando mudou: aparelho com config mais velha não sobrescreve
       salvarConfigLocal();
-      enviar({ config: true }, true);
+      enviar({ config: true, estado: true }, true);
+    }
+    // Aceita uma config vinda de outro aparelho/servidor só se for igual ou mais nova que a daqui
+    function adotarConfig(nova) {
+      if (!nova || (nova.ts || 0) < (config.ts || 0)) return false;
+      if ((nova.ts || 0) === (config.ts || 0) && JSON.stringify(nova) === JSON.stringify(config)) return false;
+      config = Object.assign({}, CONFIG_PADRAO, nova);
+      salvarConfigLocal();
+      const form = document.getElementById('abaConfigView');
+      if (form && form.classList.contains('ativa')) renderConfigForm('cfgForm'); // tela de Config aberta mostra o atual
+      return true;
     }
     function nomeApp() { return config.nome || 'Pelada'; }
     function tituloWhats() { return `⚽ *${nomeApp()}*\n\n`; }
@@ -1134,7 +1146,7 @@
           const dados = JSON.parse(leitor.result);
           if (dados.app !== 'pelada-modelo' || !dados.estado) throw new Error('formato');
           if (!confirm('Restaurar este backup? Os dados atuais da pelada serão substituídos.')) return;
-          config = Object.assign({}, CONFIG_PADRAO, dados.config || {}, { configurado: true });
+          config = Object.assign({}, CONFIG_PADRAO, dados.config || {}, { configurado: true, ts: agora() });
           salvarConfigLocal();
           gravarHistoricoLocal(dados.historico || []);
           aplicarEstado(dados.estado);
@@ -1164,7 +1176,8 @@
         golsA, golsB, mensalistas, golsJogadores, golsPartida, jogadoresCadastrados, listaRevisao: LISTA_REVISAO,
         golsTime, derrotasTimes, derrotasJogadores, coresTimes, modoJogo, estrelas, ultimoEvento,
         timerRodando: rodando, timerFim: tempoFinalTimestamp, timerRestante: tempoRestanteSeg,
-        versaoApp: VERSAO_APP
+        versaoApp: VERSAO_APP,
+        cfg: config   // a config viaja junto: todo aparelho que recebe a pelada fica com as regras certas
       };
     }
 
@@ -1335,6 +1348,7 @@
     function receberEstadoRemoto(estado) {
       if (!estado) return;
       if (versaoMaisNova(estado)) return;
+      if (estado.cfg && adotarConfig(estado.cfg)) aplicarConfig();
       sincronizando = true; aplicarEstado(estado); sincronizando = false;
       comemorarSeNovo(estado.ultimoEvento);
     }
