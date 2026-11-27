@@ -704,6 +704,21 @@
     function salvarAcesso() { try { localStorage.setItem(ACESSO_KEY, JSON.stringify(acesso)); } catch (e) {} }
     function ehDono() { return !!(acesso && acesso.papel === 'dono'); }
 
+    // Versão do app: celular com versão velha aberta recarrega sozinho quando outro aparelho já está na nova
+    // (evita regra antiga — ex.: tempo/gols — atropelar a pelada). Aumente a cada mudança de regra.
+    const VERSAO_APP = 3;
+    function versaoMaisNova(estado) {
+      if (estado && estado.versaoApp > VERSAO_APP) {
+        try {
+          if (sessionStorage.getItem('pelada_recarregou')) return false; // já tentou 1x: não fica em loop
+          sessionStorage.setItem('pelada_recarregou', '1');
+        } catch (e) { return false; }
+        location.reload();
+        return true;
+      }
+      return false;
+    }
+
     // ===== HISTÓRICO (fica junto com a pelada na nuvem) =====
     function lerHistorico() {
       try { return JSON.parse(localStorage.getItem(HISTORICO_KEY)) || []; } catch (e) { return []; }
@@ -764,6 +779,7 @@
     function aplicarDadosServidor(r) {
       if (r.config) { config = Object.assign({}, CONFIG_PADRAO, r.config); salvarConfigLocal(); }
       if (Array.isArray(r.historico)) gravarHistoricoLocal(r.historico);
+      if (r.estado && versaoMaisNova(r.estado)) return;
       if (r.estado) {
         sincronizando = true; aplicarEstado(r.estado); sincronizando = false;
         marcarEventoVisto(r.estado.ultimoEvento);
@@ -1017,9 +1033,22 @@
       salvarConfig();
       const refez = porTime() !== antes && times.length > 0;
       if (refez) refazerTimes();
-      else if (duracaoJogoSeg() !== minAntes && !rodando) resetTimer(); // relógio parado já assume o novo tempo
+      else if (duracaoJogoSeg() !== minAntes) ajustarDuracaoPartida(minAntes);
       aplicarConfig();
       alert(refez ? `✅ Configurações salvas! Times refeitos com ${porTime()} por time (dá pra voltar no Desfazer).` : '✅ Configurações salvas!');
+    }
+
+    // Mudou os minutos: vale na hora, inclusive com a partida rolando (mantém o tempo já jogado)
+    function ajustarDuracaoPartida(segAntes) {
+      if (!times.length) return;
+      const restanteAgora = rodando && tempoFinalTimestamp
+        ? Math.max(0, Math.round((tempoFinalTimestamp - agora()) / 1000)) : tempoRestanteSeg;
+      const jogado = Math.max(0, segAntes - restanteAgora);
+      tempoRestanteSeg = Math.max(0, duracaoJogoSeg() - jogado);
+      if (rodando) tempoFinalTimestamp = agora() + tempoRestanteSeg * 1000;
+      if (rodando) iniciarTickLocal();
+      atualizarDisplayTimer(); atualizarBotoesTimer();
+      salvarEstado(true);
     }
 
     // Mudou o tamanho do time com a pelada já sorteada: sorteia de novo com os mesmos jogadores.
@@ -1134,7 +1163,8 @@
         times, contadorTimes, pagamentos, vitoriasTimes, vitoriasJogadores,
         golsA, golsB, mensalistas, golsJogadores, golsPartida, jogadoresCadastrados, listaRevisao: LISTA_REVISAO,
         golsTime, derrotasTimes, derrotasJogadores, coresTimes, modoJogo, estrelas, ultimoEvento,
-        timerRodando: rodando, timerFim: tempoFinalTimestamp, timerRestante: tempoRestanteSeg
+        timerRodando: rodando, timerFim: tempoFinalTimestamp, timerRestante: tempoRestanteSeg,
+        versaoApp: VERSAO_APP
       };
     }
 
@@ -1304,6 +1334,7 @@
 
     function receberEstadoRemoto(estado) {
       if (!estado) return;
+      if (versaoMaisNova(estado)) return;
       sincronizando = true; aplicarEstado(estado); sincronizando = false;
       comemorarSeNovo(estado.ultimoEvento);
     }
