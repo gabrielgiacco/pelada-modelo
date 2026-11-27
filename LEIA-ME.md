@@ -1,23 +1,26 @@
 # Pelada (modelo para vender)
 
-App de pelada sem servidor. Cada comprador usa o mesmo link, e os dados ficam só no celular dele.
+App de pelada com mensalidade. Cada cliente tem um código de ativação, e a pelada dele fica na nuvem (Supabase `pelada-modelo`), com link para o grupo acompanhar ao vivo.
 
-## Antes de publicar
-1. O segredo `SEGREDO_ATIVACAO` já foi gerado e está igual no `index.html` e no `ferramentas/gerar-codigo.html`. Se trocar, troque nos dois.
-2. Suba a pasta num repositório novo no GitHub e importe na Vercel (projeto novo, separado do futsalcma).
+## Configuração (uma vez só)
+1. No Supabase, abra o projeto **pelada-modelo**, vá em **SQL Editor → New query**, cole todo o `supabase/schema.sql` e clique em **Run**.
+2. Abra `ferramentas/painel.html` no computador e entre com a senha do painel. Troque a senha em **Ajustes**.
+3. Em **Ajustes**, coloque o link do app da Vercel.
 
-## A cada venda
-1. Abra `ferramentas/gerar-codigo.html` no computador e clique em **Gerar novo código**.
-2. Mande o link do app e o código para o comprador.
-3. No primeiro acesso, ele digita o código e configura: nome, cor, Pix e jogadores.
+## A cada cliente
+1. No painel, em **Novo cliente**, preencha nome, WhatsApp e período, e clique em **Criar código**.
+2. Clique em **Mandar código**. O WhatsApp abre com o link, o código e as instruções.
+3. Pagou: **Pagou +1 mês**. Não pagou: no dia seguinte ao vencimento, o app trava sozinho.
+4. **Bloquear** trava na hora (o app dele e de todo mundo que tem o link).
+5. **Cobrar** abre o WhatsApp do cliente com uma mensagem de cobrança.
 
-## O que o comprador configura (Painel → Config)
-- Nome e subtítulo da pelada
-- Cor do app
-- Chave Pix, tipo, nome, banco, cidade e valor. O QR Code e o "copia e cola" são gerados sozinhos.
-- Backup: **Baixar backup** e **Restaurar backup**, para trocar de celular ou não perder os dados.
+## O que o cliente tem
+- Na primeira vez, configura nome, cor, Pix e jogadores. Depois, muda tudo em Painel → Config.
+- **Enviar link para acompanhar**: o grupo vê timer, placar e times ao vivo, sem poder mexer.
+- **Enviar link para organizar**: quem ajuda pode mexer em tudo.
+- Backup: **Baixar backup** e **Restaurar backup**.
 
-## Limitações
-- Não sincroniza entre celulares: um celular controla a pelada.
-- Limpar os dados do navegador apaga tudo, a não ser que exista um backup.
-- O código de ativação segura a maioria, mas não é à prova de quem entende de programação.
+## Observações
+- A pasta `ferramentas/` e o `supabase/` não vão para o site (`.vercelignore`).
+- Sem internet, o app continua funcionando com os dados do celular até a data de vencimento.
+- O plano grátis do Supabase pausa o projeto depois de 7 dias sem nenhum acesso. Com clientes usando toda semana, isso não acontece.

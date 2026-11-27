@@ -17,6 +17,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 
+  <!-- Supabase: licença (mensalidade) e pelada compartilhada ao vivo -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Gera o QR Code do Pix a partir da chave configurada -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
@@ -235,6 +237,12 @@
     .cfg-cor.ativa { border-color: var(--tx); }
     .ativacao-tela { position: fixed; inset: 0; z-index: 9999; background: var(--bg); overflow-y: auto; padding: 28px 18px 48px; }
     .ativacao-tela .modal { margin: 0 auto; max-width: 440px; }
+    /* Link "acompanhar": só vê (esconde tudo que edita) */
+    body.so-ver #mainContainer button:not(.ver-ok), body.so-ver #setup, body.so-ver #addPlayerArea,
+    body.so-ver #seletorModo, body.so-ver #rotuloEncerrar, body.so-ver #botoesVitoria, body.so-ver #btnFsPause,
+    body.so-ver #tabPagantesBtn, body.so-ver #tabCobrancaBtn, body.so-ver #tabJogadoresBtn,
+    body.nao-dono #tabConfigBtn { display: none !important; }
+    body.so-ver .marca { pointer-events: none; }
     .pix-info { text-align: left; background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-card); padding: 14px; margin-top: 12px; }
     .pix-linha + .pix-linha { margin-top: 10px; }
     .pix-rotulo { font-size: 0.62rem; color: var(--mu); text-transform: uppercase; letter-spacing: .14em; }
@@ -426,6 +434,12 @@
       <div class="aba-conteudo" id="abaConfigView">
         <div id="cfgForm"></div>
         <button class="btn-primario btn-bloco" style="margin-top:16px;" onclick="salvarConfigForm('cfgForm')">Salvar configurações</button>
+        <div class="rotulo" style="margin-top:22px">Compartilhar <span>outros celulares ao vivo</span></div>
+        <button class="btn-whats btn-bloco" onclick="compartilharLink('ver')"><span data-icone="message" data-tam="16"></span>Enviar link para acompanhar</button>
+        <p class="texto-mu" style="margin:6px 0 0">Para o grupo: vê timer, placar e times, sem mexer em nada.</p>
+        <button class="btn-bloco" style="margin-top:12px;" onclick="compartilharLink('editar')"><span data-icone="message" data-tam="16"></span>Enviar link para organizar</button>
+        <p class="texto-mu" style="margin:6px 0 0">Só para quem ajuda: pode mexer em tudo.</p>
+        <p class="texto-mu" id="cfgAssinatura" style="margin-top:18px"></p>
         <div class="rotulo" style="margin-top:22px">Backup <span>os dados ficam só neste celular</span></div>
         <button class="btn-bloco" onclick="exportarBackup()"><span data-icone="copy" data-tam="16"></span>Baixar backup</button>
         <button class="btn-bloco" style="margin-top:8px;" onclick="document.getElementById('arquivoBackup').click()">Restaurar backup</button>
@@ -480,6 +494,12 @@
         <input type="text" id="inputCodigo" placeholder="PELADA-XXXX-XXXX" autocapitalize="characters" onkeydown="if (event.key === 'Enter') ativarApp()" />
         <button class="btn-primario btn-bloco" style="margin-top:12px;" onclick="ativarApp()">Ativar</button>
       </div>
+      <div id="passoBloqueado" hidden>
+        <div class="modal-topo"><h2>Acesso bloqueado</h2></div>
+        <p class="texto-mu" id="bloqueadoTexto"></p>
+        <button class="btn-primario btn-bloco" style="margin-top:12px;" onclick="sincronizarComServidor(true)">Tentar de novo</button>
+        <button class="btn-bloco" style="margin-top:8px;" onclick="usarOutroCodigo()">Usar outro código</button>
+      </div>
       <div id="passoConfig" hidden>
         <div class="modal-topo"><h2>Configure sua pelada</h2></div>
         <p class="texto-mu">Dá pra mudar tudo depois em Painel → Config.</p>
@@ -513,7 +533,7 @@
 
   <div id="mainContainer">
     <header class="topo">
-      <button class="btn-icone grande" onclick="abrirMenu()" aria-label="Abrir painel"><span data-icone="menu"></span></button>
+      <button class="btn-icone grande ver-ok" onclick="abrirMenu()" aria-label="Abrir painel"><span data-icone="menu"></span></button>
       <div class="marca" onclick="tentarAbrirNiveis()"><span id="marcaTopo">Pelada</span><b id="marcaNome">Meu Futebol</b></div>
       <button id="btnDesfazer" class="btn-icone grande desfazer oculto" onclick="desfazer()" aria-label="Desfazer última ação">
         <span data-icone="undo"></span><span class="desfazer-qtd" id="desfazerQtd">0</span>
@@ -536,11 +556,11 @@
       <div class="timer-botoes">
         <button class="btn-primario" id="btnStartPause" onclick="toggleTimer()"></button>
         <button onclick="resetTimer()"><span data-icone="rotate-ccw" data-tam="16"></span>Reiniciar</button>
-        <button onclick="abrirTelaCheia()"><span data-icone="maximize" data-tam="16"></span>Tela cheia</button>
+        <button class="ver-ok" onclick="abrirTelaCheia()"><span data-icone="maximize" data-tam="16"></span>Tela cheia</button>
       </div>
       <div id="seletorModo" class="segmentado"></div>
       <div id="modoLegenda" class="modo-legenda"></div>
-      <button class="btn-parar-sirene" id="btnStopAlarm" onclick="pararAlarme()"><span data-icone="bell-off" data-tam="16"></span> Parar sirene</button>
+      <button class="btn-parar-sirene ver-ok" id="btnStopAlarm" onclick="pararAlarme()"><span data-icone="bell-off" data-tam="16"></span> Parar sirene</button>
     </section>
 
     <!-- Cadastro inicial -->
@@ -663,19 +683,160 @@
     // ===================================================================
     // ===== NUVEM (Supabase): dados compartilhados entre todos =========
     // ===================================================================
-    // Versão modelo: sem servidor. Tudo fica salvo só neste aparelho (localStorage).
+    // Cache local (abre rápido e funciona sem internet) + nuvem (licença e pelada compartilhada)
     const STORAGE_KEY = 'pelada_estado';
     const HISTORICO_KEY = 'pelada_historico';
     const CONFIG_KEY = 'pelada_config';
+    const ACESSO_KEY = 'pelada_acesso';
+    const SUPABASE_URL = 'https://dijiwtlhleuznwtdxzcy.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_A7OI0JDT2yRfEWOyhuAPQQ_3cJihZep';
 
-    let sb = null;              // sem nuvem nesta versão (mantido para o código antigo saber disso)
+    let sb = null;      // cliente Supabase
+    let canal = null;   // canal ao vivo da pelada
+    // acesso: { codigo?, id, chave, chaveVer, papel: 'dono' | 'editar' | 'ver' | 'link', pagoAte }
+    let acesso = null;
+    try { acesso = JSON.parse(localStorage.getItem(ACESSO_KEY)); } catch (e) {}
+    function salvarAcesso() { try { localStorage.setItem(ACESSO_KEY, JSON.stringify(acesso)); } catch (e) {} }
+    function ehDono() { return !!(acesso && acesso.papel === 'dono'); }
 
-    // ===== HISTÓRICO LOCAL (substitui a tabela pelada_historico da nuvem) =====
+    // ===== HISTÓRICO (fica junto com a pelada na nuvem) =====
     function lerHistorico() {
       try { return JSON.parse(localStorage.getItem(HISTORICO_KEY)) || []; } catch (e) { return []; }
     }
-    function gravarHistorico(lista) {
+    function gravarHistoricoLocal(lista) {
       try { localStorage.setItem(HISTORICO_KEY, JSON.stringify(lista)); } catch (e) {}
+    }
+    function gravarHistorico(lista) {
+      gravarHistoricoLocal(lista);
+      enviar({ historico: true });
+    }
+
+    // ===== SINCRONIZAÇÃO =====
+    let filaEnvio = {}, envioTimer = null;
+    // campos: { estado: true, config: true, historico: true } — o valor é lido na hora de enviar
+    function enviar(campos, imediato) {
+      if (!sb || !acesso || !acesso.id || acesso.papel === 'ver') return;
+      Object.assign(filaEnvio, campos);
+      clearTimeout(envioTimer);
+      envioTimer = setTimeout(enviarAgora, imediato ? 0 : 400);
+    }
+    async function enviarAgora() {
+      const c = filaEnvio; filaEnvio = {};
+      if (!Object.keys(c).length || !sb || !acesso || !acesso.id) return;
+      const dados = {
+        estado: c.estado ? coletarEstado() : null,
+        config: c.config ? config : null,
+        historico: c.historico ? lerHistorico() : null
+      };
+      try {
+        const { data, error } = await sb.rpc('salvar_pelada', {
+          p_id: acesso.id, p_chave: acesso.chave,
+          p_estado: dados.estado, p_config: dados.config, p_historico: dados.historico
+        });
+        if (error) throw error;
+        if (data !== 'ok') return mostrarBloqueio(data);
+        if (canal) Object.keys(dados).forEach(k => {
+          if (dados[k]) canal.send({ type: 'broadcast', event: k, payload: { dados: dados[k] } });
+        });
+        atualizarSyncBadge('ok', 'Sincronizado ✓');
+      } catch (e) {
+        console.warn(e);
+        filaEnvio = Object.assign(c, filaEnvio);   // tenta de novo daqui a pouco
+        clearTimeout(envioTimer); envioTimer = setTimeout(enviarAgora, 5000);
+        atualizarSyncBadge('erro', 'Sem conexão — salvo neste aparelho');
+      }
+    }
+
+    function aplicarPapel() {
+      const papel = acesso && acesso.papel;
+      document.body.classList.toggle('so-ver', papel === 'ver');
+      document.body.classList.toggle('nao-dono', !!papel && papel !== 'dono');
+    }
+
+    function guardarEstadoLocal(estado) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(estado)); } catch (e) {}
+    }
+    function aplicarDadosServidor(r) {
+      if (r.config) { config = Object.assign({}, CONFIG_PADRAO, r.config); salvarConfigLocal(); }
+      if (Array.isArray(r.historico)) gravarHistoricoLocal(r.historico);
+      if (r.estado) {
+        sincronizando = true; aplicarEstado(r.estado); sincronizando = false;
+        marcarEventoVisto(r.estado.ultimoEvento);
+        guardarEstadoLocal(r.estado);
+      }
+      aplicarConfig();
+    }
+
+    // Busca a pelada no servidor e confere a licença (vencida/bloqueada = trava o app)
+    async function sincronizarComServidor(inicial) {
+      if (!acesso) return mostrarPrimeiroAcesso();
+      if (!sb) { atualizarSyncBadge('erro', 'Sem conexão — usando dados deste aparelho'); return mostrarPrimeiroAcesso(); }
+      const dono = ehDono();
+      try {
+        const { data: r, error } = (dono && (inicial || !acesso.id))
+          ? await sb.rpc('abrir_pelada', { p_codigo: acesso.codigo })
+          : await sb.rpc('ler_pelada', { p_id: acesso.id, p_chave: acesso.chave });
+        if (error) throw error;
+        if (!r || r.status !== 'ok') return mostrarBloqueio(r && r.status);
+        if (r.chave) acesso.chave = r.chave;
+        acesso.id = r.id; acesso.chaveVer = r.chave_ver; acesso.pagoAte = r.pago_ate;
+        if (!dono) acesso.papel = r.papel;
+        salvarAcesso(); aplicarPapel();
+        if (!r.estado && acesso.papel !== 'ver') enviar({ estado: true, config: true, historico: true }, true); // 1ª vez: sobe o que já tem aqui
+        else if (inicial || !Object.keys(filaEnvio).length) aplicarDadosServidor(r); // não atropela o que ainda está indo
+        if (inicial || !canal) conectarCanal();
+        atualizarSyncBadge('ok', 'Sincronizado ✓');
+      } catch (e) {
+        console.warn(e);
+        if (acesso.pagoAte && acesso.pagoAte < dataLocalISO()) return mostrarBloqueio('vencido');
+        atualizarSyncBadge('erro', 'Sem conexão — usando dados deste aparelho');
+      }
+      mostrarPrimeiroAcesso();
+    }
+
+    // Canal ao vivo: quem organiza manda as mudanças, todos com o link recebem
+    function conectarCanal() {
+      if (!sb || !acesso || !acesso.id || !acesso.chaveVer) return;
+      if (canal) { try { sb.removeChannel(canal); } catch (e) {} }
+      canal = sb.channel('pelada-' + acesso.id + '-' + acesso.chaveVer, { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'estado' }, ({ payload }) => {
+          if (payload && payload.dados) { receberEstadoRemoto(payload.dados); guardarEstadoLocal(payload.dados); }
+        })
+        .on('broadcast', { event: 'config' }, ({ payload }) => {
+          if (payload && payload.dados) { config = Object.assign({}, CONFIG_PADRAO, payload.dados); salvarConfigLocal(); aplicarConfig(); }
+        })
+        .on('broadcast', { event: 'historico' }, ({ payload }) => {
+          if (payload && Array.isArray(payload.dados)) gravarHistoricoLocal(payload.dados);
+        })
+        .subscribe();
+    }
+
+    function mostrarBloqueio(status) {
+      if (canal) { try { sb.removeChannel(canal); } catch (e) {} canal = null; }
+      document.getElementById('ativacaoTela').hidden = false;
+      document.getElementById('passoCodigo').hidden = true;
+      document.getElementById('passoConfig').hidden = true;
+      document.getElementById('passoBloqueado').hidden = false;
+      document.getElementById('bloqueadoTexto').textContent =
+        status === 'vencido' ? 'A mensalidade deste app venceu. Fale com quem te vendeu o app para renovar.' :
+        status === 'bloqueado' ? 'Este acesso está bloqueado. Fale com quem te vendeu o app.' :
+        'Este código ou link não é mais válido.';
+    }
+    function usarOutroCodigo() {
+      acesso = null; salvarAcesso(); aplicarPapel();
+      mostrarPrimeiroAcesso();
+    }
+
+    // Links para mandar no grupo
+    function compartilharLink(tipo) {
+      if (!acesso || !acesso.id || !acesso.chaveVer) return alert('Conecte à internet e abra o app de novo para gerar o link.');
+      const chave = tipo === 'ver' ? acesso.chaveVer : acesso.chave;
+      if (tipo === 'editar' && !confirm('Quem tiver este link pode mexer em TUDO da pelada. Mande só para quem ajuda a organizar. Continuar?')) return;
+      const link = `${location.origin}/?p=${acesso.id}&k=${chave}`;
+      const msg = tipo === 'ver'
+        ? `⚽ *${nomeApp()}*\n\nAcompanhe a pelada ao vivo (timer, placar e times):\n${link}`
+        : `⚽ *${nomeApp()}*\n\nLink para organizar a pelada comigo:\n${link}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
     // Mais recentes primeiro
     function historicoRecente(limite) {
@@ -685,7 +846,7 @@
     // ===== CONFIGURAÇÃO DO APP (nome, Pix, cor) =====
     const CORES_TEMA = ['#c6ff00', '#00e676', '#00b0ff', '#ff9100', '#ff4081', '#ffd600', '#b388ff', '#ffffff'];
     const CONFIG_PADRAO = {
-      ativado: false, configurado: false,
+      configurado: false,
       nome: 'Meu Futebol', subtitulo: 'Pelada',
       pixTipo: 'telefone', pixChave: '', pixNome: '', pixBanco: '', pixCidade: '', valor: '',
       cor: '#c6ff00',
@@ -697,8 +858,12 @@
     let config = Object.assign({}, CONFIG_PADRAO);
     try { config = Object.assign({}, CONFIG_PADRAO, JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}); } catch (e) {}
 
-    function salvarConfig() {
+    function salvarConfigLocal() {
       try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch (e) {}
+    }
+    function salvarConfig() {
+      salvarConfigLocal();
+      enviar({ config: true }, true);
     }
     function nomeApp() { return config.nome || 'Pelada'; }
     function tituloWhats() { return `⚽ *${nomeApp()}*\n\n`; }
@@ -838,33 +1003,35 @@
       alert('✅ Configurações salvas!');
     }
 
-    // ----- Ativação (código que você manda para quem comprou) -----
-    // Formato: PELADA-AAAA-BBBB, onde BBBB é calculado de AAAA (gerador em ferramentas/gerar-codigo.html)
-    const SEGREDO_ATIVACAO = 'dktoxb9n38vzirhm4cf7';
-    function assinaturaCodigo(parte) {
-      let h = 2166136261;
-      const s = parte + '|' + SEGREDO_ATIVACAO;
-      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-      return h.toString(36).toUpperCase().padStart(4, '0').slice(-4);
-    }
-    function codigoValido(codigo) {
-      const m = String(codigo || '').trim().toUpperCase().match(/^PELADA-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
-      return !!m && assinaturaCodigo(m[1]) === m[2];
-    }
+    // ----- Ativação (código criado no seu painel; a licença é conferida no servidor) -----
     function mostrarPrimeiroAcesso() {
       const tela = document.getElementById('ativacaoTela');
-      if (config.ativado && config.configurado) { tela.hidden = true; return; }
+      document.getElementById('passoBloqueado').hidden = true;
+      const temAcesso = !!(acesso && (acesso.codigo || acesso.id));
+      const precisaConfig = ehDono() && !config.configurado;
+      if (temAcesso && !precisaConfig) { tela.hidden = true; return; }
       tela.hidden = false;
-      document.getElementById('passoCodigo').hidden = config.ativado;
-      document.getElementById('passoConfig').hidden = !config.ativado;
-      if (config.ativado) renderConfigForm('cfgInicial');
+      document.getElementById('passoCodigo').hidden = temAcesso;
+      document.getElementById('passoConfig').hidden = !temAcesso;
+      if (temAcesso) renderConfigForm('cfgInicial');
     }
-    function ativarApp() {
-      const codigo = document.getElementById('inputCodigo').value;
-      if (!codigoValido(codigo)) return alert('Código inválido. Confira e tente de novo.');
-      config.ativado = true; config.codigo = codigo.trim().toUpperCase();
-      salvarConfig();
-      mostrarPrimeiroAcesso();
+    let ativando = false;
+    async function ativarApp() {
+      const codigo = document.getElementById('inputCodigo').value.trim().toUpperCase();
+      if (!codigo || ativando) return;
+      if (!sb) return alert('Sem conexão. Conecte à internet para ativar.');
+      ativando = true;
+      try {
+        const { data: r, error } = await sb.rpc('abrir_pelada', { p_codigo: codigo });
+        if (error) return alert('Sem conexão. Tente de novo.');
+        if (!r || r.status !== 'ok') {
+          return alert(r && r.status === 'vencido' ? 'Este código está vencido. Fale com quem te vendeu o app.' :
+            r && r.status === 'bloqueado' ? 'Este código está bloqueado. Fale com quem te vendeu o app.' :
+            'Código inválido. Confira e tente de novo.');
+        }
+        acesso = { codigo, papel: 'dono' }; salvarAcesso();
+        await sincronizarComServidor(true);
+      } finally { ativando = false; }
     }
     function concluirConfigInicial() {
       lerConfigForm('cfgInicial');
@@ -884,7 +1051,7 @@
 
     // ----- Backup (arquivo .json com tudo) -----
     function exportarBackup() {
-      const dados = { app: 'pelada-modelo', versao: 1, config, estado: coletarEstado(), historico: lerHistorico() };
+      const dados = { app: 'pelada-modelo', versao: 2, config, estado: coletarEstado(), historico: lerHistorico() };
       const blob = new Blob([JSON.stringify(dados)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -901,12 +1068,15 @@
         try {
           const dados = JSON.parse(leitor.result);
           if (dados.app !== 'pelada-modelo' || !dados.estado) throw new Error('formato');
-          if (!confirm('Restaurar este backup? Os dados atuais deste celular serão substituídos.')) return;
-          config = Object.assign({}, CONFIG_PADRAO, dados.config || {}, { ativado: true, configurado: true });
-          salvarConfig();
-          gravarHistorico(dados.historico || []);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(dados.estado));
-          location.reload();
+          if (!confirm('Restaurar este backup? Os dados atuais da pelada serão substituídos.')) return;
+          config = Object.assign({}, CONFIG_PADRAO, dados.config || {}, { configurado: true });
+          salvarConfigLocal();
+          gravarHistoricoLocal(dados.historico || []);
+          aplicarEstado(dados.estado);
+          guardarEstadoLocal(coletarEstado());
+          aplicarConfig();
+          enviar({ estado: true, config: true, historico: true }, true);
+          alert('✅ Backup restaurado!');
         } catch (e) { alert('Arquivo de backup inválido.'); }
       };
       leitor.readAsText(arquivo);
@@ -1146,14 +1316,28 @@
       }
     });
 
-    // Salva no próprio aparelho
+    // Salva no aparelho e manda pra nuvem (o cronômetro vai na hora)
     function salvarEstado(imediato) {
       if (sincronizando) return;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(coletarEstado())); } catch (e) {}
+      guardarEstadoLocal(coletarEstado());
+      enviar({ estado: true }, imediato);
     }
 
-    // Inicia o app: carrega o que está salvo neste aparelho
-    function iniciarNuvem() {
+    // Inicia o app: mostra o que está salvo aqui e depois confere/atualiza com o servidor
+    async function iniciarNuvem() {
+      // Abriu por um link compartilhado (?p=pelada&k=chave)?
+      const q = new URLSearchParams(location.search);
+      if (q.get('p') && q.get('k')) {
+        const mesma = acesso && acesso.id === q.get('p');
+        if (!mesma && (!ehDono() || confirm('Abrir a pelada deste link? Sua pelada continua salva: para voltar, use seu código de ativação.'))) {
+          acesso = { id: q.get('p'), chave: q.get('k'), papel: 'link' };
+          salvarAcesso();
+          [STORAGE_KEY, HISTORICO_KEY, CONFIG_KEY].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+          config = Object.assign({}, CONFIG_PADRAO);
+        }
+        try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      }
+
       try {
         const local = JSON.parse(localStorage.getItem(STORAGE_KEY));
         if (local && typeof local === 'object') {
@@ -1161,9 +1345,10 @@
           marcarEventoVisto(local.ultimoEvento);
         }
       } catch (e) {}
-      atualizarSyncBadge('ok', 'Salvo neste aparelho');
-      aplicarConfig();
-      mostrarPrimeiroAcesso();
+      aplicarConfig(); aplicarPapel();
+      if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      atualizarSyncBadge('', 'Conectando...');
+      await sincronizarComServidor(true);
     }
 
     // Começa uma pelada nova (apaga os dados de TODOS)
@@ -1384,6 +1569,8 @@
       atualizarMensalistasUI();
       atualizarRelatorioUI();
       document.getElementById('menuModal').classList.add('aberto');
+      // Quem só acompanha começa no Relatório (Pagantes fica escondido)
+      if (acesso && acesso.papel === 'ver' && document.getElementById('tabPagantesBtn').classList.contains('ativa')) mudarAba('relatorio');
       requestAnimationFrame(posicionarIndicadorAba);
     }
 
@@ -1398,7 +1585,11 @@
       cobranca:  { botao: 'tabCobrancaBtn',  view: 'abaCobrancaView',  carregar: () => carregarCobranca() },
       pix:       { botao: 'tabPixBtn',       view: 'abaPixView',       carregar: () => renderPix() },
       jogadores: { botao: 'tabJogadoresBtn', view: 'abaJogadoresView', carregar: () => atualizarCadastroUI() },
-      config:    { botao: 'tabConfigBtn',    view: 'abaConfigView',    carregar: () => renderConfigForm('cfgForm') }
+      config:    { botao: 'tabConfigBtn',    view: 'abaConfigView',    carregar: () => {
+        renderConfigForm('cfgForm');
+        const a = document.getElementById('cfgAssinatura');
+        if (a) a.textContent = acesso && acesso.pagoAte ? `Assinatura válida até ${acesso.pagoAte.split('-').reverse().join('/')}.` : '';
+      } }
     };
 
     function mudarAba(aba) {
@@ -2743,7 +2934,13 @@
     }
 
     // Carrega os dados deste aparelho assim que a página abre
-    document.addEventListener('DOMContentLoaded', () => { preencherIcones(); iniciarNuvem(); });
+    document.addEventListener('DOMContentLoaded', () => { preencherIcones(); calibrarRelogio(); iniciarNuvem(); });
+    // Voltou para o app: acerta o relógio e pega o que mudou enquanto estava fechado
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      calibrarRelogio();
+      if (acesso && acesso.id) sincronizarComServidor(false);
+    });
     // Recalibra ao voltar para o app (o relógio do aparelho pode ter sido ajustado)
 
     // Permite instalar como app (o service worker não guarda cache)

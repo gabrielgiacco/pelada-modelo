@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de licenças</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --bg:#000; --s1:#0d0d0d; --s2:#161616; --ln:#2e2e2e; --tx:#f5f5f5; --mu:#8a8a8a; --ac:#c6ff00; --dg:#ff4d4d; --wr:#ffb020; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--tx); margin: 0; padding: 20px 16px 60px; }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin: 0 0 16px; }
+    h2 { font-size: 1rem; margin: 0 0 10px; }
+    .card { background: var(--s1); border: 1px solid var(--ln); border-radius: 18px; padding: 16px; margin-bottom: 16px; }
+    input, select { font: inherit; font-size: 15px; color: var(--tx); background: var(--s2); border: 1px solid var(--ln); border-radius: 12px; padding: 10px 12px; width: 100%; }
+    label { display: block; font-size: .72rem; color: var(--mu); text-transform: uppercase; letter-spacing: .1em; margin: 10px 0 4px; }
+    .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 12px; }
+    button { font: inherit; font-weight: 600; background: var(--s2); color: var(--tx); border: 1px solid var(--ln); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+    button.pri { background: var(--ac); color: #000; border-color: var(--ac); }
+    button.perigo { color: var(--dg); border-color: rgba(255,77,77,.4); }
+    .linha-btn { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .cli { border-top: 1px solid var(--ln); padding: 14px 0; }
+    .cli:first-child { border-top: 0; }
+    .cli-topo { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+    .cli-nome { font-weight: 700; }
+    .cod { font-family: monospace; color: var(--mu); }
+    .tag { font-size: .72rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+    .tag.ok { background: rgba(198,255,0,.15); color: var(--ac); }
+    .tag.vencido { background: rgba(255,176,32,.15); color: var(--wr); }
+    .tag.bloqueado { background: rgba(255,77,77,.15); color: var(--dg); }
+    .tag.vence { background: rgba(255,176,32,.15); color: var(--wr); }
+    .info { color: var(--mu); font-size: .85rem; margin-top: 4px; }
+    .resumo { display: flex; gap: 16px; flex-wrap: wrap; color: var(--mu); font-size: .9rem; margin-bottom: 10px; }
+    .resumo b { color: var(--tx); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚽ Painel de licenças</h1>
+
+  <div class="card" id="telaLogin">
+    <h2>Entrar</h2>
+    <label>Senha do painel</label>
+    <input type="password" id="senha" onkeydown="if (event.key === 'Enter') entrar()" />
+    <div class="linha-btn"><button class="pri" onclick="entrar()">Entrar</button></div>
+  </div>
+
+  <div id="telaPainel" hidden>
+    <div class="card">
+      <h2>Novo cliente</h2>
+      <div class="grade">
+        <div><label>Nome do cliente</label><input id="novoCliente" placeholder="Ex.: João (pelada de quinta)" /></div>
+        <div><label>WhatsApp (com DDD)</label><input id="novoContato" placeholder="11999998888" inputmode="tel" /></div>
+        <div><label>Liberado por</label>
+          <select id="novoDias">
+            <option value="7">7 dias (teste)</option>
+            <option value="30" selected>1 mês</option>
+            <option value="90">3 meses</option>
+            <option value="365">1 ano</option>
+          </select>
+        </div>
+      </div>
+      <div class="linha-btn"><button class="pri" onclick="criar()">Criar código</button></div>
+    </div>
+
+    <div class="card">
+      <div class="cli-topo" style="margin-bottom:10px">
+        <h2 style="margin:0">Clientes</h2>
+        <button onclick="carregar()">Atualizar</button>
+      </div>
+      <div class="resumo" id="resumo"></div>
+      <input id="filtro" placeholder="Buscar cliente ou código..." oninput="render()" style="margin-bottom:6px" />
+      <div id="lista"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ajustes</h2>
+      <label>Link do app (vai na mensagem de boas-vindas)</label>
+      <input id="linkApp" placeholder="https://seuapp.vercel.app" onchange="salvarLinkApp()" />
+      <div class="linha-btn">
+        <button onclick="trocarSenha()">Trocar senha do painel</button>
+        <button onclick="sair()">Sair</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const sb = window.supabase.createClient('https://dijiwtlhleuznwtdxzcy.supabase.co', 'sb_publishable_A7OI0JDT2yRfEWOyhuAPQQ_3cJihZep');
+  let senha = '', clientes = [];
+
+  function ler(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function gravar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function dataBR(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—'; }
+  function hoje() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  function diasAte(iso) { return Math.round((new Date(iso + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 86400000); }
+
+  async function rpc(nome, args) {
+    const { data, error } = await sb.rpc(nome, Object.assign({ p_senha: senha }, args || {}));
+    if (error) {
+      if (/senha/i.test(error.message)) { alert('Senha inválida.'); sair(); }
+      else alert('Erro: ' + error.message);
+      throw error;
+    }
+    return data;
+  }
+
+  async function entrar() {
+    senha = document.getElementById('senha').value || senha;
+    if (!senha) return;
+    try { await carregar(); } catch (e) { return; }
+    gravar('painel_senha', senha);
+    document.getElementById('telaLogin').hidden = true;
+    document.getElementById('telaPainel').hidden = false;
+  }
+  function sair() {
+    senha = ''; gravar('painel_senha', '');
+    document.getElementById('telaLogin').hidden = false;
+    document.getElementById('telaPainel').hidden = true;
+  }
+
+  async function carregar() {
+    clientes = await rpc('admin_listar');
+    render();
+  }
+
+  function render() {
+    const f = document.getElementById('filtro').value.trim().toLowerCase();
+    const lista = clientes.filter(c => !f || [c.cliente, c.codigo, c.contato, c.nome_pelada].join(' ').toLowerCase().includes(f));
+    const ativos = clientes.filter(c => c.status === 'ok').length;
+    const vencendo = clientes.filter(c => c.status === 'ok' && diasAte(c.pago_ate) <= 5).length;
+    document.getElementById('resumo').innerHTML =
+      `<span>Total <b>${clientes.length}</b></span><span>Ativos <b>${ativos}</b></span>` +
+      `<span>Vencem em até 5 dias <b>${vencendo}</b></span><span>Vencidos/bloqueados <b>${clientes.length - ativos}</b></span>`;
+    document.getElementById('lista').innerHTML = lista.length ? lista.map(c => {
+      const d = diasAte(c.pago_ate);
+      const tag = c.status === 'bloqueado' ? '<span class="tag bloqueado">Bloqueado</span>'
+        : c.status === 'vencido' ? `<span class="tag vencido">Vencido há ${-d} dia(s)</span>`
+        : d <= 5 ? `<span class="tag vence">Vence em ${d} dia(s)</span>` : '<span class="tag ok">Ativo</span>';
+      const cod = esc(c.codigo);
+      return `<div class="cli">
+        <div class="cli-topo">
+          <span><span class="cli-nome">${esc(c.cliente || 'Sem nome')}</span> <span class="cod">${cod}</span></span>
+          ${tag}
+        </div>
+        <div class="info">Pago até <b>${dataBR(c.pago_ate)}</b>${c.nome_pelada ? ` · Pelada: ${esc(c.nome_pelada)}` : ''}${c.contato ? ` · WhatsApp: ${esc(c.contato)}` : ''}</div>
+        <div class="info">Último acesso: ${c.ultimo_acesso ? new Date(c.ultimo_acesso).toLocaleString('pt-BR') : 'nunca ativou'}${c.obs ? ` · Obs.: ${esc(c.obs)}` : ''}</div>
+        <div class="linha-btn">
+          <button class="pri" onclick="renovar('${cod}', 1)">Pagou +1 mês</button>
+          <button onclick="renovar('${cod}', 3)">+3 meses</button>
+          <button onclick="bloquear('${cod}', ${!c.bloqueado})">${c.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
+          <button onclick="enviarBoasVindas('${cod}')">Mandar código</button>
+          ${c.contato ? `<button onclick="cobrar('${cod}')">Cobrar</button>` : ''}
+          <button onclick="editar('${cod}')">Editar</button>
+          <button class="perigo" onclick="excluir('${cod}')">Excluir</button>
+        </div>
+      </div>`;
+    }).join('') : '<p class="info">Nenhum cliente ainda.</p>';
+  }
+
+  async function criar() {
+    const cliente = document.getElementById('novoCliente').value.trim();
+    if (!cliente) return alert('Coloque o nome do cliente.');
+    const contato = document.getElementById('novoContato').value.replace(/\D/g, '');
+    const dias = parseInt(document.getElementById('novoDias').value, 10);
+    const codigo = await rpc('admin_criar', { p_cliente: cliente, p_contato: contato, p_dias: dias });
+    document.getElementById('novoCliente').value = ''; document.getElementById('novoContato').value = '';
+    await carregar();
+    if (confirm(`Código criado: ${codigo}\n\nAbrir o WhatsApp para mandar para o cliente?`)) enviarBoasVindas(codigo);
+  }
+
+  async function renovar(codigo, meses) {
+    const nova = await rpc('admin_renovar', { p_codigo: codigo, p_meses: meses });
+    await carregar();
+    alert(`Renovado até ${dataBR(nova)}.`);
+  }
+  async function bloquear(codigo, bloq) {
+    if (bloq && !confirm('Bloquear este cliente agora? O app dele (e de quem tem o link) trava na hora.')) return;
+    await rpc('admin_bloquear', { p_codigo: codigo, p_bloquear: bloq });
+    await carregar();
+  }
+  async function editar(codigo) {
+    const c = clientes.find(x => x.codigo === codigo); if (!c) return;
+    const cliente = prompt('Nome do cliente:', c.cliente); if (cliente === null) return;
+    const contato = prompt('WhatsApp (com DDD):', c.contato); if (contato === null) return;
+    const obs = prompt('Observação:', c.obs); if (obs === null) return;
+    const pago = prompt('Pago até (DD/MM/AAAA):', dataBR(c.pago_ate)); if (pago === null) return;
+    const m = pago.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return alert('Data inválida. Use DD/MM/AAAA.');
+    await rpc('admin_editar', { p_codigo: codigo, p_cliente: cliente.trim(), p_contato: contato.replace(/\D/g, ''), p_obs: obs.trim(), p_pago_ate: `${m[3]}-${m[2]}-${m[1]}` });
+    await carregar();
+  }
+  async function excluir(codigo) {
+    if (!confirm(`Excluir ${codigo}? A pelada desse cliente é apagada junto e não tem volta.`)) return;
+    if (prompt('Para confirmar, digite EXCLUIR:') !== 'EXCLUIR') return;
+    await rpc('admin_excluir', { p_codigo: codigo });
+    await carregar();
+  }
+
+  function abrirWhats(contato, msg) {
+    const num = String(contato || '').replace(/\D/g, '');
+    const alvo = num ? (num.length <= 11 ? '55' + num : num) : '';
+    window.open(`https://wa.me/${alvo}?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+  function enviarBoasVindas(codigo) {
+    const c = clientes.find(x => x.codigo === codigo) || {};
+    const link = document.getElementById('linkApp').value.trim() || '(link do app)';
+    abrirWhats(c.contato, `Olá${c.cliente ? ' ' + c.cliente.split(' ')[0] : ''}! ⚽\n\nSeu app da pelada está liberado.\n\n1) Abra: ${link}\n2) Digite o código: *${codigo}*\n3) Configure nome, Pix e jogadores.\n\nPara instalar no celular: Android, menu ⋮ → Instalar app. iPhone, Compartilhar → Adicionar à Tela de Início.`);
+  }
+  function cobrar(codigo) {
+    const c = clientes.find(x => x.codigo === codigo); if (!c) return;
+    const d = diasAte(c.pago_ate);
+    const quando = d < 0 ? `venceu em ${dataBR(c.pago_ate)}` : d === 0 ? 'vence hoje' : `vence em ${dataBR(c.pago_ate)}`;
+    abrirWhats(c.contato, `Olá${c.cliente ? ' ' + c.cliente.split(' ')[0] : ''}! ⚽\n\nA mensalidade do app da pelada ${quando}. Assim que pagar, me manda o comprovante que eu libero mais um mês. 🙏`);
+  }
+
+  async function trocarSenha() {
+    const nova = prompt('Nova senha (mínimo 8 caracteres):'); if (!nova) return;
+    if (prompt('Repita a nova senha:') !== nova) return alert('As senhas não batem.');
+    await rpc('admin_trocar_senha', { p_nova: nova });
+    senha = nova; gravar('painel_senha', nova);
+    alert('Senha trocada.');
+  }
+  function salvarLinkApp() { gravar('painel_link_app', document.getElementById('linkApp').value.trim()); }
+
+  document.getElementById('linkApp').value = ler('painel_link_app');
+  senha = ler('painel_senha');
+  if (senha) entrar();
+</script>
+</body>
+</html>
