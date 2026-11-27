@@ -1,0 +1,2741 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <!-- Instalar como app no celular (PWA) -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pelada">
+  <title>Pelada</title>
+
+  <!-- Fonte: Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Gera o QR Code do Pix a partir da chave configurada -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    /* ===================== TOKENS ===================== */
+    :root {
+      --bg: #000; --s1: #0d0d0d; --s2: #161616; --s3: #1f1f1f;
+      --ln: #222; --ln2: #2e2e2e;
+      --tx: #f5f5f5; --mu: #8a8a8a; --di: #525252;
+      --ac: #c6ff00; --ac-tinta: #000; --ac-suave: rgba(198,255,0,.12); --ac-borda: rgba(198,255,0,.3);
+      --dg: #ff4d4d; --wr: #ffb020;
+      --r-card: 20px; --r-pill: 999px; --r-ico: 11px;
+      --fonte: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --t-rapido: 160ms; --t-medio: 320ms;
+      --mola: cubic-bezier(.2,.8,.2,1.15); --suave: cubic-bezier(.2,.8,.2,1);
+    }
+
+    /* ===================== BASE ===================== */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { background: var(--bg); }
+    body { font-family: var(--fonte); background: var(--bg); color: var(--tx); margin: 0; padding: 14px 14px 48px; -webkit-font-smoothing: antialiased; }
+    #mainContainer { max-width: 560px; margin: 0 auto; }
+    h2, h3 { margin: 0; }
+    .ico { display: inline-block; vertical-align: middle; }
+    [data-icone] { display: inline-flex; }
+    .oculto { visibility: hidden; }
+    .texto-mu { color: var(--mu); font-size: 0.82rem; margin: 0 0 12px; line-height: 1.45; }
+    .vazio { color: var(--di); font-size: 0.85rem; text-align: center; margin: 8px 0; list-style: none; }
+
+    /* ===================== BOTÕES ===================== */
+    button {
+      font-family: inherit; font-size: 0.9rem; font-weight: 700; color: var(--tx);
+      background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-pill);
+      padding: 12px 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform var(--t-rapido) var(--mola), background var(--t-rapido), border-color var(--t-rapido), color var(--t-rapido);
+    }
+    button:active { transform: scale(.96); }
+    .btn-primario { background: var(--ac); border-color: var(--ac); color: var(--ac-tinta); }
+    .btn-perigo { background: transparent; border-color: rgba(255,77,77,.4); color: var(--dg); }
+    .btn-bloco { width: 100%; }
+    .btn-whats { background: #25D366; border-color: #25D366; color: #04210f; }
+    .btn-icone { width: 34px; height: 34px; padding: 0; border-radius: var(--r-ico); background: transparent; color: var(--mu); font-size: 1rem; flex-shrink: 0; }
+    .btn-icone.grande { width: 40px; height: 40px; border-radius: 13px; color: var(--tx); }
+    .btn-gol-jog { background: var(--ac); border-color: var(--ac); color: #000; }
+    .btn-sair { color: var(--dg); }
+
+    /* ===================== TOPO ===================== */
+    .topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .marca { text-align: center; font-size: 0.62rem; letter-spacing: .2em; text-transform: uppercase; color: var(--mu); line-height: 1.5; user-select: none; -webkit-user-select: none; cursor: default; }
+    .marca b { display: block; color: var(--tx); font-size: 0.85rem; letter-spacing: .06em; }
+    .desfazer { position: relative; }
+    .desfazer-qtd { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: var(--r-pill); background: var(--ac); color: #000; font-size: 0.62rem; display: grid; place-items: center; }
+    .sync-badge { text-align: center; font-size: 0.68rem; color: var(--mu); margin: 10px 0 4px; }
+    .sync-badge .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--di); margin-right: 6px; vertical-align: middle; }
+    .sync-badge.ok .dot { background: var(--ac); box-shadow: 0 0 8px var(--ac); }
+    .sync-badge.erro .dot { background: var(--dg); }
+
+    /* ===================== SEÇÕES ===================== */
+    .rotulo { display: flex; justify-content: space-between; align-items: center; font-size: 0.64rem; letter-spacing: .18em; text-transform: uppercase; color: var(--mu); margin: 22px 0 8px; }
+    .rotulo b { color: var(--ac); font-weight: 700; }
+    .card { background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-card); padding: 16px; margin-top: 12px; }
+    .card-titulo { font-size: 1rem; font-weight: 700; margin: 0 0 4px; }
+
+    /* ===================== CAMPOS ===================== */
+    textarea, input[type="text"] {
+      width: 100%; font-family: inherit; font-size: 16px; color: var(--tx); background: var(--s2);
+      border: 1px solid var(--ln); border-radius: 16px; padding: 13px 16px; outline: none;
+      transition: border-color var(--t-rapido), box-shadow var(--t-rapido);
+    }
+    input[type="text"] { border-radius: var(--r-pill); }
+    textarea { height: 120px; resize: vertical; margin-bottom: 12px; }
+    textarea:focus, input[type="text"]:focus { border-color: var(--ac); box-shadow: 0 0 0 3px var(--ac-suave); }
+    ::placeholder { color: var(--di); }
+    .linha-add { display: flex; gap: 8px; }
+    .linha-add input { flex: 1; min-width: 0; }
+    .linha-add button { white-space: nowrap; }
+
+    /* ===================== CRONÔMETRO ===================== */
+    .timer-display { font-size: clamp(64px, 21vw, 96px); font-weight: 700; letter-spacing: -.05em; line-height: .95; font-variant-numeric: tabular-nums; transform-origin: left center; transition: color var(--t-medio); }
+    .timer-display.baixo { color: var(--dg); animation: pulsar 1s ease-in-out infinite; }
+    .progresso { height: 3px; background: var(--ln); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+    .progresso i { display: block; height: 100%; background: var(--ac); border-radius: 2px; transform-origin: left; transform: scaleX(var(--p, 1)); transition: transform 1s linear, background var(--t-medio); }
+    .progresso.baixo i { background: var(--dg); }
+    .timer-botoes { display: flex; gap: 6px; margin-top: 14px; }
+    .timer-botoes button { flex: 1; padding: 12px 6px; font-size: 0.8rem; }
+    .btn-parar-sirene { display: none; width: 100%; margin-top: 10px; background: var(--dg); border-color: var(--dg); color: #fff; }
+    .segmentado { display: flex; gap: 3px; margin-top: 10px; border: 1px solid var(--ln); border-radius: var(--r-pill); padding: 3px; }
+    .segmentado button { flex: 1; border: none; background: transparent; color: var(--mu); padding: 8px 4px; font-size: 0.74rem; }
+    .segmentado button.ativo { background: var(--s3); color: var(--tx); }
+    .modo-legenda { font-size: 0.68rem; color: var(--di); text-align: center; margin-top: 8px; }
+    @keyframes pulsar { 50% { transform: scale(1.04); } }
+
+    /* ===================== PLACAR ===================== */
+    .placar { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--ln); }
+    .placar-time { font-size: 0.68rem; color: var(--mu); text-transform: uppercase; letter-spacing: .12em; display: flex; align-items: center; gap: 6px; }
+    .placar-lado:last-child .placar-time { justify-content: flex-end; }
+    .placar-num { font-size: 52px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; display: inline-block; }
+    .placar-x { color: var(--di); padding-bottom: 10px; }
+    .quadradinho { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--mu)); flex-shrink: 0; }
+
+    /* ===================== TIMES ===================== */
+    .time { position: relative; overflow: hidden; margin-top: 12px; padding: 14px 14px 10px 17px; background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-card); }
+    .time::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c, var(--mu)); }
+    .fila-time { padding: 12px 12px 8px 15px; }
+    .time-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .time-nome { font-size: 1rem; font-weight: 700; }
+    .fila-time .time-nome { font-size: 0.9rem; }
+    .time-nome small { color: var(--mu); font-size: 0.72rem; font-weight: 500; margin-left: 6px; }
+    .selo { font-size: 0.64rem; font-weight: 700; padding: 3px 9px; border-radius: var(--r-pill); background: var(--s2); color: var(--mu); white-space: nowrap; }
+    .selo.alerta { background: var(--wr); color: #000; }
+    .cores { display: flex; gap: 7px; margin-top: 10px; }
+    .cor-bolinha { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid transparent; background: var(--c); }
+    .cor-bolinha.ativa { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.15); }
+    .jogadores { list-style: none; margin: 8px 0 0; padding: 0; }
+    .jogador { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--ln); font-size: 0.9rem; }
+    .jogador:last-child { border-bottom: none; }
+    .jogador-nome { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+    .jogador-acoes { display: flex; gap: 6px; flex-shrink: 0; }
+    .selo-gol { font-size: 0.68rem; font-weight: 700; color: var(--ac); background: var(--ac-suave); border: 1px solid var(--ac-borda); padding: 2px 7px; border-radius: var(--r-pill); white-space: nowrap; display: inline-block; }
+    .aguardando { text-align: center; color: var(--mu); font-size: 0.85rem; margin: 14px 0 0; }
+    .encerrar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; }
+    .encerrar button { padding: 12px 6px; font-size: 0.74rem; }
+
+    /* ===================== AVISOS ===================== */
+    .aviso { display: none; align-items: center; gap: 8px; margin-top: 12px; padding: 11px 14px; border-radius: 16px; font-size: 0.8rem; font-weight: 700; background: var(--wr); color: #000; }
+    .aviso.info { background: var(--s2); color: var(--tx); border: 1px solid var(--ln); }
+    .aviso.visivel { display: flex; animation: descer var(--t-medio) var(--mola) both; }
+    @keyframes descer { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+
+    /* ===================== GAVETA (MENU) ===================== */
+    .sheet-fundo { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; visibility: hidden; transition: opacity var(--t-medio) ease, visibility 0s linear var(--t-medio); }
+    .sheet-fundo.aberto { opacity: 1; visibility: visible; transition: opacity var(--t-medio) ease; }
+    .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: var(--s1); border: 1px solid var(--ln2); border-bottom: none; border-radius: 26px 26px 0 0; padding: 10px 16px 32px; transform: translateY(100%); transition: transform 420ms var(--mola); }
+    .sheet-fundo.aberto .sheet { transform: none; }
+    .sheet-alca { width: 40px; height: 4px; border-radius: 2px; background: var(--ln2); margin: 0 auto 12px; }
+    .sheet-topo { display: flex; justify-content: space-between; align-items: center; }
+    .sheet-topo h2 { font-size: 1.35rem; letter-spacing: -.02em; }
+    .abas { position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 14px 0 16px; padding: 2px 0; }
+    .abas::-webkit-scrollbar { display: none; }
+    .aba { position: relative; z-index: 1; flex-shrink: 0; padding: 8px 14px; font-size: 0.76rem; background: transparent; color: var(--mu); transition: color var(--t-medio); }
+    .aba.ativa { color: #000; border-color: transparent; }
+    .aba-indicador { position: absolute; z-index: 0; top: 2px; left: 0; height: calc(100% - 4px); width: 0; border-radius: var(--r-pill); background: var(--tx); transition: transform var(--t-medio) var(--mola), width var(--t-medio) var(--mola); }
+    .aba-conteudo { display: none; }
+    .aba-conteudo.ativa { display: block; animation: fadeIn var(--t-medio) ease both; }
+
+    /* ===================== MODAIS (empate, níveis) ===================== */
+    .modal-fundo { position: fixed; inset: 0; z-index: 10001; background: rgba(0,0,0,.65); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 16px; overflow-y: auto; display: none; }
+    .modal-fundo.aberto { display: block; animation: fadeIn var(--t-medio) ease both; }
+    .modal { max-width: 520px; margin: 40px auto; background: var(--s1); border: 1px solid var(--ln2); border-radius: 24px; padding: 18px; }
+    .modal-fundo.aberto .modal { animation: crescer var(--t-medio) var(--mola) both; }
+    .modal-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-topo h2 { font-size: 1.2rem; letter-spacing: -.02em; }
+    .empate-botoes { display: flex; flex-direction: column; gap: 8px; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes crescer { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
+    /* ===================== RELATÓRIO / HISTÓRICO ===================== */
+    .stat { background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-card); padding: 14px; margin-top: 10px; }
+    .stat small { display: block; font-size: 0.62rem; color: var(--mu); letter-spacing: .16em; text-transform: uppercase; }
+    .stat-valor { font-size: 1.4rem; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; }
+    .stat-valor em { font-style: normal; color: var(--ac); }
+    .ranking { list-style: none; margin: 0; padding: 0; }
+    .ranking-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--ln); font-size: 0.88rem; }
+    .ranking-item:last-child { border-bottom: none; }
+    .ranking-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
+    .ranking-barra { flex: 1; height: 4px; background: var(--ln); border-radius: 2px; overflow: hidden; }
+    .ranking-barra i { display: block; height: 100%; background: var(--ac); border-radius: 2px; }
+    .ranking-valor { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+    .hist { background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-card); padding: 14px; margin-bottom: 10px; }
+    .hist-data { font-size: 0.7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ac); font-weight: 700; margin-bottom: 4px; }
+
+    /* ===================== PAGANTES / COBRANÇA ===================== */
+    .mensalistas { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--ln); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; font-size: 0.8rem; border: 1px solid var(--ln); border-radius: var(--r-pill); background: var(--s2); }
+    .chip button { width: 22px; height: 22px; padding: 0; border: none; background: transparent; color: var(--dg); }
+    .sugestoes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .chip-sugestao { padding: 7px 12px; font-size: 0.78rem; background: var(--s2); }
+    #buscaJogador { margin-bottom: 2px; }
+    .quem-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ln); }
+    .quem-nome { flex: 0 0 38%; font-weight: 700; font-size: 0.85rem; overflow-wrap: anywhere; }
+    .quem-linha select { flex: 1; min-width: 0; font-family: inherit; font-size: 16px; color: var(--tx); background: var(--s2); border: 1px solid var(--ln); border-radius: 12px; padding: 10px; }
+    .pagante { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--ln); font-size: 0.9rem; }
+    .pagante:last-child { border-bottom: none; }
+    .pagante-nome.devendo { color: var(--dg); }
+    .pagante-acoes { display: flex; align-items: center; gap: 6px; }
+    .toggle-pago { position: relative; display: inline-flex; border: 1px solid var(--ln); border-radius: var(--r-pill); padding: 2px; }
+    .toggle-pago button { position: relative; z-index: 1; flex: 1; min-width: 52px; border: none; background: transparent; padding: 6px 10px; font-size: 0.7rem; color: var(--di); transition: color var(--t-medio); }
+    .toggle-pago::before { content: ''; position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: var(--r-pill); background: var(--ac); transition: transform var(--t-medio) var(--mola), background var(--t-medio); }
+    .toggle-pago.devendo::before { transform: translateX(100%); background: var(--dg); }
+    .toggle-pago.pago .op-pago { color: #000; }
+    .toggle-pago.devendo .op-deve { color: #fff; }
+    .tabela-wrap { overflow-x: auto; margin-top: 8px; }
+    .cobranca-tabela { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .cobranca-tabela th { color: var(--mu); font-weight: 700; font-size: 0.62rem; text-transform: uppercase; letter-spacing: .08em; padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--ln); white-space: nowrap; }
+    .cobranca-tabela th:first-child { text-align: left; }
+    .cob-nome { padding: 8px; white-space: nowrap; border-bottom: 1px solid var(--ln); }
+    .cob-cel { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--ln); }
+    .cob-btn { padding: 4px 10px; font-size: 0.66rem; }
+    .cob-btn.pago { background: var(--ac); border-color: var(--ac); color: #000; }
+    .cob-btn.devendo { background: transparent; border-color: rgba(255,77,77,.5); color: var(--dg); }
+
+    /* ===================== PIX ===================== */
+    .pix { text-align: center; }
+    .pix-qr { width: 220px; height: 220px; display: block; margin: 14px auto; padding: 10px; background: #fff; border-radius: 20px; }
+    .pix-qr img, .pix-qr canvas { width: 100% !important; height: 100% !important; }
+    /* ===================== CONFIGURAÇÕES / ATIVAÇÃO ===================== */
+    .cfg-campo { display: block; margin-top: 12px; }
+    .cfg-campo span { display: block; font-size: 0.62rem; color: var(--mu); text-transform: uppercase; letter-spacing: .14em; margin-bottom: 4px; }
+    .cfg-campo input, .cfg-campo select, .cfg-campo textarea { width: 100%; margin-bottom: 0; }
+    .cfg-campo select { font-family: inherit; font-size: 16px; color: var(--tx); background: var(--s2); border: 1px solid var(--ln); border-radius: 16px; padding: 12px; }
+    .cfg-campo textarea { height: 90px; }
+    .cfg-cores { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+    .cfg-cor { width: 38px; height: 38px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
+    .cfg-cor.ativa { border-color: var(--tx); }
+    .ativacao-tela { position: fixed; inset: 0; z-index: 9999; background: var(--bg); overflow-y: auto; padding: 28px 18px 48px; }
+    .ativacao-tela .modal { margin: 0 auto; max-width: 440px; }
+    .pix-info { text-align: left; background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-card); padding: 14px; margin-top: 12px; }
+    .pix-linha + .pix-linha { margin-top: 10px; }
+    .pix-rotulo { font-size: 0.62rem; color: var(--mu); text-transform: uppercase; letter-spacing: .14em; }
+    .pix-valor { font-weight: 700; margin-top: 2px; }
+
+    /* ===================== NÍVEIS ===================== */
+    .nivel-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--ln); }
+    .nivel-item:last-child { border-bottom: none; }
+    .nivel-nome { font-size: 0.9rem; }
+    .nivel-badge { color: var(--ac); font-size: 0.72rem; font-weight: 700; margin-left: 4px; }
+    .nivel-estrelas { display: flex; }
+    .nivel-acoes { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .nivel-sem-remover { width: 34px; flex-shrink: 0; }
+    .estrela-btn { padding: 2px 3px; border: none; background: transparent; font-size: 1.3rem; line-height: 1; color: var(--ln2); }
+    .estrela-btn.on { color: var(--ac); }
+    .estrela-btn.pop { animation: pop 380ms var(--mola); }
+    .niveis-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .ctrl-label { font-size: 0.62rem; color: var(--mu); text-transform: uppercase; letter-spacing: .12em; margin-right: 2px; }
+    .ord-btn, .filtro-chip { padding: 5px 12px; font-size: 0.72rem; color: var(--mu); background: transparent; }
+    .ord-btn.ativo, .filtro-chip.ativo { background: var(--tx); border-color: var(--tx); color: #000; }
+    @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+    /* ===================== TELA CHEIA ===================== */
+    #fullscreenTimer { display: none; position: fixed; inset: 0; z-index: 9999; background: #000; flex-direction: column; justify-content: space-between; align-items: center; padding: 28px 18px; text-align: center; }
+    .tc-topo { width: 100%; max-width: 560px; margin: 0; }
+    .tc-meio { width: 100%; }
+    .tc-display { font-size: 28vw; font-weight: 700; letter-spacing: -.06em; line-height: 1; color: var(--ac); font-variant-numeric: tabular-nums; transition: color var(--t-medio); }
+    .tc-display.baixo { color: var(--dg); animation: pulsar 1s ease-in-out infinite; }
+    @media (orientation: landscape) { .tc-display { font-size: 42vh; } }
+    .tc-meio .progresso { max-width: 420px; margin: 18px auto 0; }
+    .tc-botoes { display: flex; gap: 8px; width: 100%; max-width: 460px; }
+    .tc-botoes button { flex: 1; }
+
+    /* ===== Comemoração em tela cheia ===== */
+    .celebracao {
+      position: fixed; inset: 0; z-index: 20000; display: none;
+      background: var(--cel-cor, #c6ff00); color: var(--cel-tinta, #000);
+      align-items: center; justify-content: center; text-align: center; overflow: hidden;
+      cursor: pointer; user-select: none; -webkit-user-select: none;
+    }
+    .celebracao.ativa { display: flex; animation: celRevelar 1.6s cubic-bezier(.7,0,.2,1) both; }
+    .cel-conteudo { padding: 24px; position: relative; z-index: 1; }
+    .cel-titulo {
+      font-family: var(--fonte); font-weight: 700;
+      font-size: clamp(64px, 22vw, 160px); line-height: .9; letter-spacing: -0.06em;
+      animation: celTitulo 1.6s cubic-bezier(.2,.8,.2,1.15) both;
+    }
+    .cel-vitoria .cel-titulo { font-size: clamp(44px, 14vw, 110px); }
+    .cel-sub {
+      margin-top: 14px; font-family: var(--fonte); font-weight: 700;
+      font-size: 0.95rem; letter-spacing: .16em; text-transform: uppercase;
+      animation: celSub 1.6s ease both;
+    }
+    .cel-particulas { position: absolute; left: 50%; top: 50%; }
+    .cel-particulas i {
+      position: absolute; width: 10px; height: 10px; border-radius: 3px; background: currentColor;
+      animation: celParticula 1.6s cubic-bezier(.2,.8,.2,1) both;
+    }
+    @keyframes celRevelar {
+      0%   { clip-path: circle(0% at var(--cel-origem, 50% 50%)); opacity: 1; }
+      24%  { clip-path: circle(150% at var(--cel-origem, 50% 50%)); }
+      85%  { opacity: 1; }
+      100% { clip-path: circle(150% at var(--cel-origem, 50% 50%)); opacity: 0; }
+    }
+    @keyframes celTitulo {
+      0%, 12%   { transform: scale(.4) rotate(-8deg); opacity: 0; }
+      30%       { transform: scale(1.1) rotate(-3deg); opacity: 1; }
+      40%, 78%  { transform: scale(1) rotate(-3deg); opacity: 1; }
+      92%, 100% { transform: scale(1) rotate(-3deg); opacity: 0; }
+    }
+    @keyframes celSub { 0%, 25% { opacity: 0; transform: translateY(10px); } 40%, 78% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; } }
+    @keyframes celParticula {
+      0%, 18% { opacity: 0; transform: translate(0, 0) rotate(0); }
+      26%     { opacity: 1; }
+      75%     { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+      100%    { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+    }
+    .cel-empate .cel-titulo { animation-name: celTituloSuave; }
+    @keyframes celTituloSuave { 0%, 15% { opacity: 0; transform: scale(.9); } 35%, 78% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; } }
+    #mainContainer.tremendo { animation: tremer .45s cubic-bezier(.36,.07,.19,.97) .3s both; }
+    @keyframes tremer {
+      15% { transform: translateX(-6px); } 30% { transform: translateX(6px); }
+      45% { transform: translateX(-4px); } 60% { transform: translateX(3px); } 75% { transform: translateX(-1px); } 100% { transform: none; }
+    }
+    .celebracao.reduzido, .celebracao.reduzido .cel-titulo, .celebracao.reduzido .cel-sub { animation: celFade 1.2s ease both; }
+    @keyframes celFade { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* ===================== MOTION FUNCIONAL ===================== */
+    .entrar { animation: entrar 420ms var(--suave) both; }
+    @keyframes entrar { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    .time.destaque::before { animation: brilhoFaixa 900ms ease both; }
+    @keyframes brilhoFaixa { 0% { width: 3px; } 35% { width: 100%; opacity: .22; } 100% { width: 3px; opacity: 1; } }
+    .placar-num.rolar { animation: rolar 520ms var(--mola) both; }
+    @keyframes rolar { from { transform: translateY(65%); opacity: 0; } to { transform: none; opacity: 1; } }
+    .selo-gol.pop { animation: popSelo 480ms var(--mola) both; }
+    @keyframes popSelo { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+    body.tempo-esgotado::after { content: ''; position: fixed; inset: 0; z-index: 15000; pointer-events: none; box-shadow: inset 0 0 0 6px var(--dg), inset 0 0 140px rgba(255,77,77,.45); animation: piscar 1s ease-in-out infinite; }
+    @keyframes piscar { 50% { opacity: .2; } }
+    .sync-badge.enviando .dot { background: var(--ac); animation: pulsarDot .8s ease-in-out infinite; }
+    @keyframes pulsarDot { 50% { transform: scale(1.8); opacity: .5; } }
+
+    /* ===================== MOVIMENTO REDUZIDO ===================== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+      .celebracao.ativa, .celebracao.ativa .cel-titulo, .celebracao.ativa .cel-sub { animation: celFade 1.2s ease both !important; }
+      .cel-particulas { display: none; }
+      #mainContainer.tremendo { animation: none !important; }
+      .entrar { animation: fadeIn 200ms ease both !important; }
+      .placar-num.rolar, .selo-gol.pop, .time.destaque::before, body.tempo-esgotado::after { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Painel (gaveta que sobe de baixo): Pagantes, Relatório, Histórico, Cobrança, Pix -->
+  <div class="sheet-fundo" id="menuModal" onclick="if (event.target === this) fecharMenu()">
+    <div class="sheet" role="dialog" aria-label="Painel do gerenciador">
+      <div class="sheet-alca"></div>
+      <div class="sheet-topo">
+        <h2>Painel</h2>
+        <button class="btn-icone grande" onclick="fecharMenu()" aria-label="Fechar"><span data-icone="x"></span></button>
+      </div>
+
+      <div class="abas" id="abas">
+        <span class="aba-indicador" id="abaIndicador"></span>
+        <button class="aba ativa" id="tabPagantesBtn" onclick="mudarAba('pagantes')">Pagantes</button>
+        <button class="aba" id="tabRelatorioBtn" onclick="mudarAba('relatorio')">Relatório</button>
+        <button class="aba" id="tabHistoricoBtn" onclick="mudarAba('historico')">Histórico</button>
+        <button class="aba" id="tabCobrancaBtn" onclick="mudarAba('cobranca')">Cobrança</button>
+        <button class="aba" id="tabPixBtn" onclick="mudarAba('pix')">Pix</button>
+        <button class="aba" id="tabJogadoresBtn" onclick="mudarAba('jogadores')">Jogadores</button>
+        <button class="aba" id="tabConfigBtn" onclick="mudarAba('config')">Config</button>
+      </div>
+
+      <!-- Pagantes -->
+      <div class="aba-conteudo ativa" id="abaPagantesView">
+        <div class="mensalistas">
+          <div class="rotulo" style="margin-top:0">Mensalistas · já entram como pago</div>
+          <div class="linha-add">
+            <input type="text" id="inputMensalista" placeholder="Nome do mensalista..." />
+            <button class="btn-primario" onclick="adicionarMensalista()">Add</button>
+          </div>
+          <div id="listaMensalistas" class="chips"></div>
+        </div>
+        <button id="btnCobrar" class="btn-whats btn-bloco" onclick="cobrarDevedores()">Cobrar quem falta pagar</button>
+        <div id="listaPagantes" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- Relatório -->
+      <div class="aba-conteudo" id="abaRelatorioView">
+        <div class="stat"><small>Artilheiro da pelada</small><div class="stat-valor" id="topArtilheiro">—</div></div>
+        <div class="rotulo">Artilharia <span>zera a cada pelada</span></div><ul class="ranking" id="rankingArtilhariaList"></ul>
+        <button class="btn-whats btn-bloco" style="margin-top:14px;" onclick="enviarArtilharia()"><span data-icone="message" data-tam="16"></span>Enviar artilharia (WhatsApp)</button>
+      </div>
+
+      <!-- Histórico -->
+      <div class="aba-conteudo" id="abaHistoricoView">
+        <p class="texto-mu">Cada pelada é arquivada aqui quando você inicia uma nova.</p>
+        <div id="listaHistorico"><p class="vazio">Abra esta aba para carregar...</p></div>
+      </div>
+
+      <!-- Cobrança -->
+      <div class="aba-conteudo" id="abaCobrancaView">
+        <p class="texto-mu">Pagamentos da pelada atual e da anterior. Toque em Pago/Deve para alternar.</p>
+        <div id="conteudoCobranca"><p class="vazio">Abra esta aba para carregar...</p></div>
+      </div>
+
+      <!-- Jogadores cadastrados (lista usada na busca e no "Quem é?") -->
+      <div class="aba-conteudo" id="abaJogadoresView">
+        <div class="linha-add">
+          <input type="text" id="inputCadastroJogador" placeholder="Nome do novo jogador..." onkeydown="if (event.key === 'Enter') cadastrarJogador()" />
+          <button class="btn-primario" onclick="cadastrarJogador()">Add</button>
+        </div>
+        <div class="rotulo" id="cadastroQtd"></div>
+        <div id="listaCadastro"></div>
+      </div>
+
+      <!-- Pix -->
+      <div class="aba-conteudo pix" id="abaPixView">
+        <h3 class="card-titulo">Pagamento da pelada</h3>
+        <p class="texto-mu" id="pixAviso">Escaneie o QR Code abaixo para pagar via Pix:</p>
+        <div class="pix-qr" id="pixQr"></div>
+        <div class="pix-info" id="pixInfo"></div>
+        <button class="btn-primario btn-bloco" style="margin-top:14px;" onclick="copiarChavePix()"><span data-icone="copy" data-tam="16"></span>Copiar chave Pix</button>
+        <button class="btn-bloco" style="margin-top:8px;" onclick="copiarPixCopiaCola()"><span data-icone="copy" data-tam="16"></span>Copiar Pix copia e cola</button>
+      </div>
+
+      <!-- Configurações do app (nome, Pix, cor, backup) -->
+      <div class="aba-conteudo" id="abaConfigView">
+        <div id="cfgForm"></div>
+        <button class="btn-primario btn-bloco" style="margin-top:16px;" onclick="salvarConfigForm('cfgForm')">Salvar configurações</button>
+        <div class="rotulo" style="margin-top:22px">Backup <span>os dados ficam só neste celular</span></div>
+        <button class="btn-bloco" onclick="exportarBackup()"><span data-icone="copy" data-tam="16"></span>Baixar backup</button>
+        <button class="btn-bloco" style="margin-top:8px;" onclick="document.getElementById('arquivoBackup').click()">Restaurar backup</button>
+        <input type="file" id="arquivoBackup" accept=".json,application/json" hidden onchange="importarBackup(this)" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Empate: admin escolhe quem joga primeiro (par ou ímpar) -->
+  <div class="modal-fundo" id="empateModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-topo"><h2>Empate</h2></div>
+      <p class="texto-mu">Tirem par ou ímpar na quadra. Quem ganhou vai <strong style="color:var(--tx)">na frente</strong> (joga primeiro):</p>
+      <div id="empateBotoes" class="empate-botoes"></div>
+    </div>
+  </div>
+
+  <!-- Níveis (secreto: 5 toques na marca do topo) -->
+  <!-- "Quem é?": nome do grupo que não está na lista de jogadores -->
+  <div class="modal-fundo" id="quemModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-topo"><h2 id="quemTitulo">Quem é?</h2></div>
+      <p class="texto-mu">Estes nomes não estão na lista de jogadores. Para cada um, escolha quem é, cadastre como novo ou tire da pelada.</p>
+      <div id="quemLinhas"></div>
+      <button class="btn-primario btn-bloco" style="margin-top:14px;" onclick="confirmarQuem()">Confirmar</button>
+      <button class="btn-bloco" style="margin-top:8px; background:transparent; color:var(--mu);" onclick="cancelarQuem()">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="modal-fundo" id="niveisModal">
+    <div class="modal">
+      <div class="modal-topo">
+        <h2>Níveis</h2>
+        <button class="btn-icone grande" onclick="fecharNiveis()" aria-label="Fechar"><span data-icone="x"></span></button>
+      </div>
+      <p class="texto-mu">Defina o nível de cada jogador (1 a 5 ★). O sorteio usa isso para <strong style="color:var(--tx)">equilibrar</strong> os times (craques separados, fracos com fortes). Sem nota = 3★. Esta tela é secreta.</p>
+      <div class="linha-add">
+        <input type="text" id="inputNivelNome" placeholder="Adicionar jogador para avaliar..." />
+        <button class="btn-primario" onclick="adicionarJogadorNivel()">Add</button>
+      </div>
+      <div id="niveisControles" style="margin-top:14px;"></div>
+      <div id="listaNiveis" style="margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Primeiro acesso: código de ativação e configuração inicial -->
+  <div class="ativacao-tela" id="ativacaoTela" hidden>
+    <div class="modal">
+      <div id="passoCodigo">
+        <div class="modal-topo"><h2>Ativar app</h2></div>
+        <p class="texto-mu">Digite o código de ativação que você recebeu na compra.</p>
+        <input type="text" id="inputCodigo" placeholder="PELADA-XXXX-XXXX" autocapitalize="characters" onkeydown="if (event.key === 'Enter') ativarApp()" />
+        <button class="btn-primario btn-bloco" style="margin-top:12px;" onclick="ativarApp()">Ativar</button>
+      </div>
+      <div id="passoConfig" hidden>
+        <div class="modal-topo"><h2>Configure sua pelada</h2></div>
+        <p class="texto-mu">Dá pra mudar tudo depois em Painel → Config.</p>
+        <div id="cfgInicial"></div>
+        <button class="btn-primario btn-bloco" style="margin-top:16px;" onclick="concluirConfigInicial()">Começar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Comemoração em tela cheia (gol / vitória / empate). Um toque pula. -->
+  <div id="celebracao" class="celebracao" aria-live="assertive" onclick="pularCelebracao()">
+    <div class="cel-conteudo">
+      <div class="cel-titulo" id="celTitulo"></div>
+      <div class="cel-sub" id="celSub"></div>
+    </div>
+    <div class="cel-particulas" id="celParticulas"></div>
+  </div>
+
+  <!-- Tela cheia do cronômetro -->
+  <div id="fullscreenTimer">
+    <div class="tc-topo rotulo"><span id="tcPlacar">Partida em andamento</span><b>● ao vivo</b></div>
+    <div class="tc-meio">
+      <div class="tc-display" id="fullscreenDisplay">07:00</div>
+      <div class="progresso"><i></i></div>
+    </div>
+    <div class="tc-botoes">
+      <button class="btn-primario" id="btnFsPause" onclick="toggleTimer()"></button>
+      <button onclick="fecharTelaCheia()"><span data-icone="minimize" data-tam="16"></span>Sair</button>
+    </div>
+  </div>
+
+  <div id="mainContainer">
+    <header class="topo">
+      <button class="btn-icone grande" onclick="abrirMenu()" aria-label="Abrir painel"><span data-icone="menu"></span></button>
+      <div class="marca" onclick="tentarAbrirNiveis()"><span id="marcaTopo">Pelada</span><b id="marcaNome">Meu Futebol</b></div>
+      <button id="btnDesfazer" class="btn-icone grande desfazer oculto" onclick="desfazer()" aria-label="Desfazer última ação">
+        <span data-icone="undo"></span><span class="desfazer-qtd" id="desfazerQtd">0</span>
+      </button>
+    </header>
+
+    <!-- Indicador de sincronização com a nuvem -->
+    <div class="sync-badge" id="syncBadge"><span class="dot"></span><span id="syncTexto">Salvo neste aparelho</span></div>
+
+    <!-- Áudio: Sirene -->
+    <audio id="audioSirene" loop preload="auto">
+      <source src="https://www.myinstants.com/media/sounds/sirene-1.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Cronômetro -->
+    <section id="timerArea" style="display:none;">
+      <div class="rotulo">Tempo de jogo <b id="statusTimer"></b></div>
+      <div class="timer-display" id="timerDisplay">07:00</div>
+      <div class="progresso"><i></i></div>
+      <div class="timer-botoes">
+        <button class="btn-primario" id="btnStartPause" onclick="toggleTimer()"></button>
+        <button onclick="resetTimer()"><span data-icone="rotate-ccw" data-tam="16"></span>Reiniciar</button>
+        <button onclick="abrirTelaCheia()"><span data-icone="maximize" data-tam="16"></span>Tela cheia</button>
+      </div>
+      <div id="seletorModo" class="segmentado"></div>
+      <div id="modoLegenda" class="modo-legenda"></div>
+      <button class="btn-parar-sirene" id="btnStopAlarm" onclick="pararAlarme()"><span data-icone="bell-off" data-tam="16"></span> Parar sirene</button>
+    </section>
+
+    <!-- Cadastro inicial -->
+    <section class="card" id="setup">
+      <h2 class="card-titulo">Cadastrar jogadores</h2>
+      <p class="texto-mu">Busque na lista (toque no nome) ou cole os nomes, um por linha.</p>
+      <input type="text" id="buscaJogador" placeholder="Buscar jogador (ex.: sa)..." autocomplete="off"
+        oninput="buscarJogador()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); adicionarDaBusca(); }" />
+      <div id="sugestoesJogador" class="sugestoes"></div>
+      <div id="selecionadosJogador" class="chips" style="margin-bottom:12px;"></div>
+      <textarea id="inputNomes" placeholder="JOÃO&#10;PEDRO&#10;LUCAS..."></textarea>
+      <button class="btn-primario btn-bloco" onclick="gerarSorteio()"><span data-icone="shuffle" data-tam="16"></span>Sortear times (4 por time)</button>
+    </section>
+
+    <!-- Avisos -->
+    <div class="aviso" id="bannerAlerta3Jogo"><span data-icone="alert-triangle" data-tam="16"></span>Partida decisiva: o time com 2 vitórias sai nesta partida.</div>
+    <div class="aviso info" id="bannerLotacao"><span data-icone="alert-triangle" data-tam="16"></span><span id="bannerLotacaoTexto">Limite de 20 atletas atingido (5 times).</span></div>
+
+    <!-- Partida atual -->
+    <section id="gameArea" style="display:none;">
+      <div id="timesJogando"></div>
+      <div class="rotulo" id="rotuloEncerrar">Encerrar no tempo</div>
+      <div class="encerrar" id="botoesVitoria"></div>
+    </section>
+
+    <!-- Fila -->
+    <section id="queueArea" style="display:none;">
+      <div class="rotulo">Fila <b id="filaQtd"></b></div>
+      <div id="listaFila"></div>
+    </section>
+
+    <!-- Chegou mais um jogador / nova pelada -->
+    <section id="addPlayerArea" style="display:none;">
+      <div class="rotulo">Chegou mais um?</div>
+      <div class="linha-add">
+        <input type="text" id="novoJogadorNome" placeholder="Nome do jogador..." />
+        <button class="btn-primario" onclick="adicionarNovoJogador()">Adicionar</button>
+      </div>
+      <button class="btn-perigo btn-bloco" style="margin-top:22px;" onclick="novaPelada()">Nova pelada (apagar tudo)</button>
+    </section>
+  </div>
+
+  <script>
+    // ===== ÍCONES (SVG inline, traçado baseado no Lucide — licença ISC) =====
+    const ICONES = {
+      'menu': '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+      'undo': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+      'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+      'pencil': '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+      'play': '<polygon points="6 3 20 12 6 21 6 3"/>',
+      'pause': '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+      'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      'maximize': '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+      'minimize': '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
+      'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+      'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+      'trash': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/>',
+      'message': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+      'shuffle': '<path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.45-7.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.97a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.04a4 4 0 0 1-3.3-1.8l-.36-.45"/>',
+      'bell-off': '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/>'
+    };
+
+    function icone(nome, tamanho = 18) {
+      const tracado = ICONES[nome];
+      if (!tracado) return '';
+      return `<svg class="ico" width="${tamanho}" height="${tamanho}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${tracado}</svg>`;
+    }
+
+    // Preenche os ícones escritos no HTML como <span data-icone="nome" data-tam="16"></span>
+    function preencherIcones(raiz = document) {
+      raiz.querySelectorAll('[data-icone]').forEach(el => {
+        el.innerHTML = icone(el.dataset.icone, Number(el.dataset.tam) || 18);
+      });
+    }
+
+    let times = [];
+    let contadorTimes = 1;
+    let pagamentos = {};
+
+    let vitoriasTimes = {};
+    let vitoriasJogadores = {};
+
+    // Placar da partida atual (Time em jogo A = times[0], B = times[1])
+    let golsA = 0;
+    let golsB = 0;
+
+    // Mensalistas: entram automaticamente como "pago". Editável na aba Pagantes.
+    let mensalistas = ['BREW', 'CARLOS', 'DUDU'];
+
+    // Estatísticas acumuladas na pelada
+    let golsTime = {};            // gols totais por id de time
+    let derrotasTimes = {};       // derrotas por id de time
+    let derrotasJogadores = {};   // derrotas por jogador
+    let golsJogadores = {};       // gols de cada jogador na pelada (artilharia)
+    let golsPartida = {};         // gols de cada jogador na partida atual (zera a cada partida)
+
+    // Cores escolhidas pelo admin (id do time -> chave de cor). Vazio = cor padrão pela ordem.
+    let coresTimes = {};
+
+    // Nível dos jogadores (NOME -> 1..5 estrelas). Persiste entre peladas (como os mensalistas).
+    let estrelas = {};
+
+    // Modo do jogo: '7e2' = 7 min OU 2 gols | '10min' = 10 min OU 2 gols
+    // (o nome interno '10min' foi mantido para não quebrar peladas já salvas)
+    let modoJogo = '7e2';
+    function duracaoJogoSeg() { return modoJogo === '10min' ? 600 : 420; }
+
+    let tempoRestanteSeg = duracaoJogoSeg();
+    let tempoFinalTimestamp = null;
+    let timerInterval = null;
+    let rodando = false;
+    let alarmeTimeout = null;
+
+    // ===== COMEMORAÇÕES (gol / vitória / empate) =====
+    // Último evento comemorável: vai junto no estado da nuvem para os outros celulares comemorarem.
+    // Formato: { ts, eventos: [{ tipo: 'gol'|'vitoria'|'empate', titulo, sub, cor }] }
+    let ultimoEvento = null;
+    let ultimoEventoVisto = 0;   // ts do último evento já comemorado/registrado neste aparelho
+
+    // ===================================================================
+    // ===== NUVEM (Supabase): dados compartilhados entre todos =========
+    // ===================================================================
+    // Versão modelo: sem servidor. Tudo fica salvo só neste aparelho (localStorage).
+    const STORAGE_KEY = 'pelada_estado';
+    const HISTORICO_KEY = 'pelada_historico';
+    const CONFIG_KEY = 'pelada_config';
+
+    let sb = null;              // sem nuvem nesta versão (mantido para o código antigo saber disso)
+
+    // ===== HISTÓRICO LOCAL (substitui a tabela pelada_historico da nuvem) =====
+    function lerHistorico() {
+      try { return JSON.parse(localStorage.getItem(HISTORICO_KEY)) || []; } catch (e) { return []; }
+    }
+    function gravarHistorico(lista) {
+      try { localStorage.setItem(HISTORICO_KEY, JSON.stringify(lista)); } catch (e) {}
+    }
+    // Mais recentes primeiro
+    function historicoRecente(limite) {
+      return lerHistorico().slice().sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id).slice(0, limite);
+    }
+
+    // ===== CONFIGURAÇÃO DO APP (nome, Pix, cor) =====
+    const CORES_TEMA = ['#c6ff00', '#00e676', '#00b0ff', '#ff9100', '#ff4081', '#ffd600', '#b388ff', '#ffffff'];
+    const CONFIG_PADRAO = {
+      ativado: false, configurado: false,
+      nome: 'Meu Futebol', subtitulo: 'Pelada',
+      pixTipo: 'telefone', pixChave: '', pixNome: '', pixBanco: '', pixCidade: '', valor: '',
+      cor: '#c6ff00'
+    };
+    let config = Object.assign({}, CONFIG_PADRAO);
+    try { config = Object.assign({}, CONFIG_PADRAO, JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}); } catch (e) {}
+
+    function salvarConfig() {
+      try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch (e) {}
+    }
+    function nomeApp() { return config.nome || 'Pelada'; }
+    function tituloWhats() { return `⚽ *${nomeApp()}*\n\n`; }
+    function linhasPixWhats() {
+      if (!config.pixChave) return '';
+      let t = `\n📲 *Pix (${rotuloTipoPix()}):* ${config.pixChave}`;
+      if (config.pixNome) t += `\n${config.pixNome}${config.pixBanco ? ' — ' + config.pixBanco : ''}`;
+      return t;
+    }
+    function rotuloTipoPix() {
+      return { telefone: 'Telefone', cpf: 'CPF/CNPJ', email: 'E-mail', aleatoria: 'Chave aleatória' }[config.pixTipo] || 'Chave';
+    }
+
+    // Aplica nome e cor na tela
+    function aplicarConfig() {
+      document.title = nomeApp();
+      const topo = document.getElementById('marcaTopo'), nome = document.getElementById('marcaNome');
+      if (topo) topo.textContent = config.subtitulo || '';
+      if (nome) nome.textContent = nomeApp();
+      const cor = config.cor || '#c6ff00';
+      const r = parseInt(cor.slice(1, 3), 16), g = parseInt(cor.slice(3, 5), 16), b = parseInt(cor.slice(5, 7), 16);
+      const raiz = document.documentElement.style;
+      raiz.setProperty('--ac', cor);
+      raiz.setProperty('--ac-suave', `rgba(${r},${g},${b},.12)`);
+      raiz.setProperty('--ac-borda', `rgba(${r},${g},${b},.3)`);
+      renderPix();
+    }
+
+    // ----- Pix: QR Code e "copia e cola" gerados a partir da chave -----
+    function chavePixFormatada() {
+      let k = String(config.pixChave || '').trim();
+      if (config.pixTipo === 'telefone') {
+        k = k.replace(/\D/g, '');
+        if (k.length <= 11) k = '55' + k;
+        k = '+' + k;
+      } else if (config.pixTipo === 'cpf') {
+        k = k.replace(/\D/g, '');
+      } else if (config.pixTipo === 'email') {
+        k = k.toLowerCase();
+      }
+      return k;
+    }
+    function campoPix(id, valor) { return id + String(valor.length).padStart(2, '0') + valor; }
+    function crc16(txt) {
+      let crc = 0xFFFF;
+      for (let i = 0; i < txt.length; i++) {
+        crc ^= txt.charCodeAt(i) << 8;
+        for (let j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+      }
+      return crc.toString(16).toUpperCase().padStart(4, '0');
+    }
+    function limparPix(s, max) { return semAcento(s || '').replace(/[^A-Z0-9 ]/g, '').trim().slice(0, max); }
+    function payloadPix() {
+      if (!config.pixChave) return '';
+      const valor = parseFloat(String(config.valor || '').replace(',', '.'));
+      let p = campoPix('00', '01') +
+        campoPix('26', campoPix('00', 'br.gov.bcb.pix') + campoPix('01', chavePixFormatada())) +
+        campoPix('52', '0000') + campoPix('53', '986') +
+        (valor > 0 ? campoPix('54', valor.toFixed(2)) : '') +
+        campoPix('58', 'BR') +
+        campoPix('59', limparPix(config.pixNome, 25) || 'RECEBEDOR') +
+        campoPix('60', limparPix(config.pixCidade, 15) || 'BRASIL') +
+        campoPix('62', campoPix('05', '***')) + '6304';
+      return p + crc16(p);
+    }
+    function renderPix() {
+      const qr = document.getElementById('pixQr'), info = document.getElementById('pixInfo'), aviso = document.getElementById('pixAviso');
+      if (!qr || !info) return;
+      qr.innerHTML = '';
+      if (!config.pixChave) {
+        qr.hidden = true;
+        aviso.textContent = 'Nenhuma chave Pix configurada. Vá em Config para cadastrar.';
+        info.innerHTML = '';
+        return;
+      }
+      qr.hidden = false;
+      aviso.textContent = 'Escaneie o QR Code abaixo para pagar via Pix:';
+      try { new QRCode(qr, { text: payloadPix(), width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { qr.hidden = true; }
+      const linha = (r, v) => v ? `<div class="pix-linha"><div class="pix-rotulo">${r}</div><div class="pix-valor">${escaparHtml(v)}</div></div>` : '';
+      const valor = parseFloat(String(config.valor || '').replace(',', '.'));
+      info.innerHTML = linha('Beneficiário', config.pixNome) + linha('Instituição', config.pixBanco) +
+        linha(`Chave Pix (${rotuloTipoPix().toLowerCase()})`, config.pixChave) +
+        linha('Valor', valor > 0 ? 'R$ ' + valor.toFixed(2).replace('.', ',') : '');
+    }
+    function escaparHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function copiarTexto(texto, msgOk) {
+      if (!texto) return alert('Configure a chave Pix em Painel → Config.');
+      navigator.clipboard.writeText(texto).then(() => alert(msgOk)).catch(() => prompt('Copie:', texto));
+    }
+    function copiarPixCopiaCola() { copiarTexto(payloadPix(), '✅ Pix copia e cola copiado!'); }
+
+    // ----- Formulário de configuração (usado no primeiro acesso e na aba Config) -----
+    function renderConfigForm(idAlvo) {
+      const el = document.getElementById(idAlvo);
+      if (!el) return;
+      const v = k => escaparHtml(config[k] || '');
+      const p = idAlvo + '_';
+      el.innerHTML = `
+        <label class="cfg-campo"><span>Nome da pelada</span><input type="text" id="${p}nome" value="${v('nome')}" placeholder="Ex.: Futebol de Quinta" /></label>
+        <label class="cfg-campo"><span>Subtítulo (em cima do nome)</span><input type="text" id="${p}subtitulo" value="${v('subtitulo')}" placeholder="Ex.: Amigos do Bairro" /></label>
+        <div class="cfg-campo"><span>Cor do app</span><div class="cfg-cores" id="${p}cores">
+          ${CORES_TEMA.map(c => `<button type="button" class="cfg-cor${c === config.cor ? ' ativa' : ''}" style="background:${c}" data-cor="${c}" onclick="escolherCor('${idAlvo}', this)"></button>`).join('')}
+        </div></div>
+        <label class="cfg-campo"><span>Tipo da chave Pix</span><select id="${p}pixTipo">
+          ${['telefone', 'cpf', 'email', 'aleatoria'].map(t => `<option value="${t}"${t === config.pixTipo ? ' selected' : ''}>${{ telefone: 'Telefone', cpf: 'CPF / CNPJ', email: 'E-mail', aleatoria: 'Chave aleatória' }[t]}</option>`).join('')}
+        </select></label>
+        <label class="cfg-campo"><span>Chave Pix</span><input type="text" id="${p}pixChave" value="${v('pixChave')}" placeholder="Ex.: 11999998888" /></label>
+        <label class="cfg-campo"><span>Nome de quem recebe</span><input type="text" id="${p}pixNome" value="${v('pixNome')}" placeholder="Ex.: João da Silva" /></label>
+        <label class="cfg-campo"><span>Banco</span><input type="text" id="${p}pixBanco" value="${v('pixBanco')}" placeholder="Ex.: Nubank" /></label>
+        <label class="cfg-campo"><span>Cidade de quem recebe</span><input type="text" id="${p}pixCidade" value="${v('pixCidade')}" placeholder="Ex.: Goiânia" /></label>
+        <label class="cfg-campo"><span>Valor por pessoa (opcional)</span><input type="text" inputmode="decimal" id="${p}valor" value="${v('valor')}" placeholder="Ex.: 15,00" /></label>
+        ${idAlvo === 'cfgInicial' ? `<label class="cfg-campo"><span>Jogadores (um por linha ou separados por vírgula)</span><textarea id="${p}jogadores" placeholder="JOÃO&#10;PEDRO&#10;LUCAS"></textarea></label>` : ''}`;
+    }
+    function escolherCor(idAlvo, botao) {
+      document.querySelectorAll(`#${idAlvo}_cores .cfg-cor`).forEach(b => b.classList.toggle('ativa', b === botao));
+    }
+    function lerConfigForm(idAlvo) {
+      const p = idAlvo + '_';
+      const val = k => { const e = document.getElementById(p + k); return e ? e.value.trim() : ''; };
+      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor'].forEach(k => { config[k] = val(k); });
+      const cor = document.querySelector(`#${idAlvo}_cores .cfg-cor.ativa`);
+      if (cor) config.cor = cor.dataset.cor;
+    }
+    function salvarConfigForm(idAlvo) {
+      lerConfigForm(idAlvo);
+      salvarConfig();
+      aplicarConfig();
+      alert('✅ Configurações salvas!');
+    }
+
+    // ----- Ativação (código que você manda para quem comprou) -----
+    // Formato: PELADA-AAAA-BBBB, onde BBBB é calculado de AAAA (gerador em ferramentas/gerar-codigo.html)
+    const SEGREDO_ATIVACAO = 'dktoxb9n38vzirhm4cf7';
+    function assinaturaCodigo(parte) {
+      let h = 2166136261;
+      const s = parte + '|' + SEGREDO_ATIVACAO;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      return h.toString(36).toUpperCase().padStart(4, '0').slice(-4);
+    }
+    function codigoValido(codigo) {
+      const m = String(codigo || '').trim().toUpperCase().match(/^PELADA-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
+      return !!m && assinaturaCodigo(m[1]) === m[2];
+    }
+    function mostrarPrimeiroAcesso() {
+      const tela = document.getElementById('ativacaoTela');
+      if (config.ativado && config.configurado) { tela.hidden = true; return; }
+      tela.hidden = false;
+      document.getElementById('passoCodigo').hidden = config.ativado;
+      document.getElementById('passoConfig').hidden = !config.ativado;
+      if (config.ativado) renderConfigForm('cfgInicial');
+    }
+    function ativarApp() {
+      const codigo = document.getElementById('inputCodigo').value;
+      if (!codigoValido(codigo)) return alert('Código inválido. Confira e tente de novo.');
+      config.ativado = true; config.codigo = codigo.trim().toUpperCase();
+      salvarConfig();
+      mostrarPrimeiroAcesso();
+    }
+    function concluirConfigInicial() {
+      lerConfigForm('cfgInicial');
+      if (!config.nome) return alert('Coloque o nome da pelada.');
+      const lista = document.getElementById('cfgInicial_jogadores');
+      if (lista && lista.value.trim()) {
+        const nomes = lista.value.split(/[\n,;]+/).map(n => n.trim().toUpperCase()).filter(Boolean);
+        jogadoresCadastrados = Array.from(new Set([...jogadoresCadastrados, ...nomes])).sort((a, b) => a.localeCompare(b));
+        salvarEstado();
+        atualizarCadastroUI();
+      }
+      config.configurado = true;
+      salvarConfig();
+      aplicarConfig();
+      mostrarPrimeiroAcesso();
+    }
+
+    // ----- Backup (arquivo .json com tudo) -----
+    function exportarBackup() {
+      const dados = { app: 'pelada-modelo', versao: 1, config, estado: coletarEstado(), historico: lerHistorico() };
+      const blob = new Blob([JSON.stringify(dados)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup-${limparPix(nomeApp(), 30).toLowerCase().replace(/ /g, '-') || 'pelada'}-${dataLocalISO()}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    function importarBackup(input) {
+      const arquivo = input.files && input.files[0];
+      input.value = '';
+      if (!arquivo) return;
+      const leitor = new FileReader();
+      leitor.onload = () => {
+        try {
+          const dados = JSON.parse(leitor.result);
+          if (dados.app !== 'pelada-modelo' || !dados.estado) throw new Error('formato');
+          if (!confirm('Restaurar este backup? Os dados atuais deste celular serão substituídos.')) return;
+          config = Object.assign({}, CONFIG_PADRAO, dados.config || {}, { ativado: true, configurado: true });
+          salvarConfig();
+          gravarHistorico(dados.historico || []);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(dados.estado));
+          location.reload();
+        } catch (e) { alert('Arquivo de backup inválido.'); }
+      };
+      leitor.readAsText(arquivo);
+    }
+    let sincronizando = false;  // true enquanto aplicamos algo vindo da nuvem (evita loop)
+    let salvarTimeout = null;   // debounce para não gravar a cada tecla
+
+    function atualizarSyncBadge(estado, texto) {
+      const badge = document.getElementById('syncBadge');
+      const txt = document.getElementById('syncTexto');
+      if (!badge || !txt) return;
+      badge.className = 'sync-badge' + (estado ? ' ' + estado : '');
+      txt.innerText = texto;
+    }
+
+    // Junta o estado atual num único objeto
+    function coletarEstado() {
+      return {
+        times, contadorTimes, pagamentos, vitoriasTimes, vitoriasJogadores,
+        golsA, golsB, mensalistas, golsJogadores, golsPartida, jogadoresCadastrados, listaRevisao: LISTA_REVISAO,
+        golsTime, derrotasTimes, derrotasJogadores, coresTimes, modoJogo, estrelas, ultimoEvento,
+        timerRodando: rodando, timerFim: tempoFinalTimestamp, timerRestante: tempoRestanteSeg
+      };
+    }
+
+    // Aplica um estado recebido (da nuvem ou do armazenamento local) e redesenha a tela
+    function aplicarEstado(estado) {
+      if (!estado || typeof estado !== 'object') return;
+
+      times = Array.isArray(estado.times) ? estado.times : [];
+      contadorTimes = estado.contadorTimes || (times.length + 1);
+      pagamentos = estado.pagamentos || {};
+      vitoriasTimes = estado.vitoriasTimes || {};
+      vitoriasJogadores = estado.vitoriasJogadores || {};
+      golsA = estado.golsA || 0;
+      golsB = estado.golsB || 0;
+      // Celular com a versão antiga não manda estas chaves: mantém o que já temos
+      // enquanto a pelada continua (ainda há times). Sem times, zera.
+      const temTimesNoEstado = Array.isArray(estado.times) && estado.times.length > 0;
+      if ('golsJogadores' in estado) golsJogadores = estado.golsJogadores || {};
+      else if (!temTimesNoEstado) golsJogadores = {};
+      if ('golsPartida' in estado) golsPartida = estado.golsPartida || {};
+      else if (!temTimesNoEstado || (!estado.golsA && !estado.golsB)) golsPartida = {};
+      if (Array.isArray(estado.mensalistas)) mensalistas = estado.mensalistas;
+      // Lista de jogadores cadastrados (editável na aba Jogadores). Estados antigos: mantém a atual
+      // e junta os que foram cadastrados pelo "Quem é?" na versão anterior.
+      if (Array.isArray(estado.jogadoresCadastrados)) jogadoresCadastrados = estado.jogadoresCadastrados;
+      else if (Array.isArray(estado.jogadoresExtras)) jogadoresCadastrados = Array.from(new Set([...jogadoresCadastrados, ...estado.jogadoresExtras]));
+      if (!(estado.listaRevisao >= LISTA_REVISAO)) jogadoresCadastrados = Array.from(new Set([...jogadoresCadastrados, ...ADICOES_LISTA]));
+      atualizarCadastroUI();
+      golsTime = estado.golsTime || {};
+      derrotasTimes = estado.derrotasTimes || {};
+      derrotasJogadores = estado.derrotasJogadores || {};
+      coresTimes = estado.coresTimes || {};
+      estrelas = estado.estrelas || {};
+      ultimoEvento = estado.ultimoEvento || null;
+      modoJogo = estado.modoJogo === '10min' ? '10min' : '7e2';
+
+      // Cronômetro compartilhado
+      rodando = !!estado.timerRodando;
+      tempoFinalTimestamp = estado.timerFim || null;
+      tempoRestanteSeg = (typeof estado.timerRestante === 'number') ? estado.timerRestante : duracaoJogoSeg();
+
+      const temJogo = times.length > 0;
+      document.getElementById('setup').style.display = temJogo ? 'none' : 'block';
+      document.getElementById('timerArea').style.display = temJogo ? 'block' : 'none';
+      document.getElementById('addPlayerArea').style.display = temJogo ? 'block' : 'none';
+      document.getElementById('gameArea').style.display = temJogo ? 'block' : 'none';
+      document.getElementById('queueArea').style.display = temJogo ? 'block' : 'none';
+
+      if (temJogo) atualizarTela();
+      else { chavesVistas = null; quadraAnterior = null; placarAnterior = null; golsPartidaAnterior = null; }
+      atualizarListaPagantesUI();
+      atualizarMensalistasUI();
+      atualizarRelatorioUI();
+      sincronizarTimerLocal();
+    }
+
+    // ===== MOTOR DE COMEMORAÇÃO (overlay em tela cheia) =====
+    const DURACAO_CELEBRACAO = 1600;
+    let filaCelebracao = [];      // comemorações esperando a vez (não se sobrepõem)
+    let celebrando = false;
+    let celebracaoTimer = null;
+    let ultimoToque = null;       // onde o dedo tocou por último (a comemoração local nasce dali)
+
+    document.addEventListener('pointerdown', (e) => {
+      ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now() };
+    }, { passive: true });
+
+    function movimentoReduzido() {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function vibrar(padrao) {
+      try { if (navigator.vibrate) navigator.vibrate(padrao); } catch (e) {}
+    }
+
+    // Texto preto em fundo claro, branco em fundo escuro
+    function corDoTexto(hex) {
+      const h = String(hex || '').replace('#', '');
+      if (h.length !== 6) return '#000';
+      const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#000' : '#fff';
+    }
+
+    function gerarParticulas(n) {
+      let html = '';
+      for (let i = 0; i < n; i++) {
+        const ang = (Math.PI * 2 * i) / n + Math.random() * 0.5;
+        const dist = 120 + Math.random() * 90;
+        const x = Math.round(Math.cos(ang) * dist), y = Math.round(Math.sin(ang) * dist);
+        html += `<i style="--x:${x}px;--y:${y}px;--r:${Math.round(Math.random() * 360)}deg"></i>`;
+      }
+      return html;
+    }
+
+    function celebrar(evento) {
+      if (!evento) return;
+      filaCelebracao.push(evento);
+      if (!celebrando) proximaCelebracao();
+    }
+
+    function proximaCelebracao() {
+      const el = document.getElementById('celebracao');
+      const pagina = document.getElementById('mainContainer');
+      const ev = filaCelebracao.shift();
+      if (!ev) {
+        celebrando = false;
+        el.className = 'celebracao';
+        if (pagina) pagina.classList.remove('tremendo');
+        return;
+      }
+      celebrando = true;
+      const reduzido = movimentoReduzido();
+      const cor = ev.cor || '#c6ff00';
+      const toqueRecente = ev._local && ultimoToque && (Date.now() - ultimoToque.t) < 2000;
+
+      document.getElementById('celTitulo').innerText = ev.titulo || '';
+      document.getElementById('celSub').innerText = ev.sub || '';
+      document.getElementById('celParticulas').innerHTML =
+        (reduzido || ev.tipo === 'empate') ? '' : gerarParticulas(10);
+      el.style.setProperty('--cel-cor', cor);
+      el.style.setProperty('--cel-tinta', corDoTexto(cor));
+      el.style.setProperty('--cel-origem', toqueRecente ? `${ultimoToque.x}px ${ultimoToque.y}px` : '50% 50%');
+
+      el.className = 'celebracao';
+      void el.offsetWidth; // força o navegador a recomeçar as animações
+      el.className = `celebracao ativa cel-${ev.tipo}${reduzido ? ' reduzido' : ''}`;
+
+      if (pagina && !reduzido && ev.tipo !== 'empate') {
+        pagina.classList.remove('tremendo');
+        void pagina.offsetWidth;
+        pagina.classList.add('tremendo');
+      }
+      vibrar(ev.tipo === 'vitoria' ? [80, 50, 80, 50, 160] : ev.tipo === 'gol' ? [60, 40, 60] : [40]);
+
+      clearTimeout(celebracaoTimer);
+      celebracaoTimer = setTimeout(proximaCelebracao, reduzido ? 1200 : DURACAO_CELEBRACAO);
+    }
+
+    // Um toque na comemoração pula para a próxima (ou fecha)
+    function pularCelebracao() {
+      clearTimeout(celebracaoTimer);
+      proximaCelebracao();
+    }
+
+    // Ação feita AQUI: grava o evento (vai pra nuvem no próximo salvarEstado) e comemora na hora.
+    // O ts sempre avança, mesmo se o relógio deste celular estiver atrasado em relação aos outros.
+    function registrarEventos(lista) {
+      const ts = Math.max(Date.now(), ultimoEventoVisto + 1);
+      ultimoEvento = { ts, eventos: lista };
+      ultimoEventoVisto = ts;
+      lista.forEach(e => celebrar({ ...e, _local: true }));
+    }
+
+    // Ao abrir a página: só registra o evento que já existe (não comemora coisa velha)
+    function marcarEventoVisto(ev) {
+      if (ev && typeof ev.ts === 'number') ultimoEventoVisto = Math.max(ultimoEventoVisto, ev.ts);
+    }
+
+    // Chegou estado de outro celular: comemora só se o evento é mais novo que o último visto
+    // (o eco da própria ação e o "desfazer", que traz um evento antigo, não comemoram)
+    function comemorarSeNovo(ev) {
+      if (!ev || typeof ev.ts !== 'number' || ev.ts <= ultimoEventoVisto) return;
+      ultimoEventoVisto = ev.ts;
+      if (document.hidden) return; // em segundo plano: não acumula comemorações
+      (Array.isArray(ev.eventos) ? ev.eventos : []).forEach(e => celebrar(e));
+    }
+
+    function receberEstadoRemoto(estado) {
+      if (!estado) return;
+      sincronizando = true; aplicarEstado(estado); sincronizando = false;
+      comemorarSeNovo(estado.ultimoEvento);
+    }
+
+    // ===== DESFAZER (Ctrl+Z / botão) =====
+    // Guarda retratos do estado do JOGO (sem o cronômetro) antes de cada ação,
+    // para poder voltar quando alguém clica errado (ex: empate no lugar de vitória).
+    let pilhaDesfazer = [];
+    const MAX_DESFAZER = 25;
+
+    function snapshotEstado() {
+      const s = coletarEstado();
+      delete s.timerRodando; delete s.timerFim; delete s.timerRestante;
+      pilhaDesfazer.push(JSON.stringify(s));
+      if (pilhaDesfazer.length > MAX_DESFAZER) pilhaDesfazer.shift();
+      atualizarBotaoDesfazer();
+    }
+
+    function desfazer() {
+      if (!pilhaDesfazer.length) return;
+      const anterior = JSON.parse(pilhaDesfazer.pop());
+      // Mantém o cronômetro atual (o desfazer é só das jogadas)
+      anterior.timerRodando = rodando;
+      anterior.timerFim = tempoFinalTimestamp;
+      anterior.timerRestante = tempoRestanteSeg;
+      aplicarEstado(anterior);
+      atualizarBotaoDesfazer();
+      salvarEstado(); // propaga o desfazer para todos os aparelhos
+    }
+
+    function atualizarBotaoDesfazer() {
+      const b = document.getElementById('btnDesfazer');
+      if (!b) return;
+      b.classList.toggle('oculto', pilhaDesfazer.length === 0);
+      const q = document.getElementById('desfazerQtd');
+      if (q) q.innerText = pilhaDesfazer.length;
+    }
+
+    // Atalho Ctrl+Z (ou Cmd+Z) no computador — ignora quando digitando em campos
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+        const tag = (e.target && e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea') return;
+        e.preventDefault();
+        desfazer();
+      }
+    });
+
+    // Salva no próprio aparelho
+    function salvarEstado(imediato) {
+      if (sincronizando) return;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(coletarEstado())); } catch (e) {}
+    }
+
+    // Inicia o app: carrega o que está salvo neste aparelho
+    function iniciarNuvem() {
+      try {
+        const local = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (local && typeof local === 'object') {
+          sincronizando = true; aplicarEstado(local); sincronizando = false;
+          marcarEventoVisto(local.ultimoEvento);
+        }
+      } catch (e) {}
+      atualizarSyncBadge('ok', 'Salvo neste aparelho');
+      aplicarConfig();
+      mostrarPrimeiroAcesso();
+    }
+
+    // Começa uma pelada nova (apaga os dados de TODOS)
+    let iniciandoNovaPelada = false; // evita arquivar 2x com toque duplo (a gravação na nuvem demora)
+    async function novaPelada() {
+      if (iniciandoNovaPelada) return;
+      if (!confirm('Iniciar uma NOVA pelada? A pelada atual será salva no 📅 Histórico e os dados serão zerados.')) return;
+      iniciandoNovaPelada = true;
+      try {
+        const ok = await arquivarPelada(); // guarda um resumo no histórico antes de zerar
+        if (ok === false) return;          // usuário cancelou (já havia pelada arquivada hoje)
+        snapshotEstado(); // permite desfazer um "Nova Pelada" acidental
+        times = []; contadorTimes = 1; pagamentos = {};
+        vitoriasTimes = {}; vitoriasJogadores = {};
+        golsTime = {}; derrotasTimes = {}; derrotasJogadores = {}; coresTimes = {}; golsJogadores = {}; golsPartida = {};
+        golsA = 0; golsB = 0; // mantém a lista de mensalistas configurada
+        const input = document.getElementById('inputNomes'); if (input) input.value = '';
+        selecionadosSorteio = []; renderSelecionados();
+        aplicarEstado(coletarEstado());
+        salvarEstado();
+      } finally {
+        iniciandoNovaPelada = false;
+      }
+    }
+
+    function dataLocalISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // Arquiva um resumo da pelada atual no histórico (Supabase).
+    // Se já existe pelada arquivada HOJE, avisa e atualiza esse registro em vez de duplicar.
+    // Retorna false se o usuário cancelar.
+    async function arquivarPelada() {
+      const houveJogo = Object.values(vitoriasTimes).some(v => v > 0) ||
+                        Object.values(golsTime).some(g => g > 0);
+      if (!houveJogo) return true;
+
+      const resumo = {
+        vitoriasTimes, vitoriasJogadores, golsTime, derrotasTimes, derrotasJogadores, golsJogadores,
+        pagamentos,
+        totalGols: Object.values(golsTime).reduce((s, g) => s + g, 0),
+        qtdJogadores: Object.keys(vitoriasJogadores).length
+      };
+      const lista = lerHistorico();
+      const ultima = historicoRecente(1)[0];
+      if (ultima && ultima.data === dataLocalISO()) {
+        const atualizar = confirm('⚠️ Já existe uma pelada arquivada HOJE no Histórico.\n\n' +
+          'Isso costuma ser engano (Nova pelada tocada 2 vezes ou depois de um Desfazer).\n\n' +
+          'OK = atualizar o registro de hoje com os dados atuais (sem duplicar) e iniciar a nova pelada.\n' +
+          'Cancelar = não iniciar nova pelada.');
+        if (!atualizar) return false;
+        const item = lista.find(h => h.id === ultima.id);
+        if (item) item.resumo = resumo;
+      } else {
+        lista.push({ id: Date.now(), data: dataLocalISO(), resumo });
+      }
+      // guarda só as 10 últimas para não encher o celular
+      gravarHistorico(lista.sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id).slice(0, 10));
+      return true;
+    }
+
+    // Busca e mostra o histórico de peladas anteriores
+    async function carregarHistorico() {
+      const c = document.getElementById('listaHistorico');
+      if (!c) return;
+      const data = historicoRecente(2); // só as duas últimas
+      if (!data.length) {
+        c.innerHTML = '<p class="vazio">Nenhuma pelada arquivada ainda. O histórico é criado quando você inicia uma nova pelada.</p>';
+        return;
+      }
+      c.innerHTML = data.map(renderItemHistorico).join('');
+    }
+
+    function melhorChave(mapa) {
+      const chaves = Object.keys(mapa || {}).sort((a, b) => mapa[b] - mapa[a]);
+      if (!chaves.length || !(mapa[chaves[0]] > 0)) return null;
+      return { chave: chaves[0], valor: mapa[chaves[0]] };
+    }
+
+    function renderItemHistorico(item) {
+      const r = item.resumo || {};
+      const dataFmt = item.data ? item.data.split('-').reverse().join('/') : '';
+      const jc = melhorChave(r.vitoriasJogadores);
+      const ja = melhorChave(r.golsJogadores);
+      const linha = (rotulo, valor) =>
+        `<div class="ranking-item"><span style="color:var(--mu)">${rotulo}</span><strong>${valor}</strong></div>`;
+      return `
+        <div class="hist">
+          <div class="hist-data">${dataFmt}</div>
+          ${linha('Jogador mais vitorioso', jc ? `${jc.chave} (${jc.valor} vit.)` : '—')}
+          ${linha('Artilheiro', ja ? `${ja.chave} (${ja.valor} gols)` : '—')}
+        </div>`;
+    }
+
+    // ===== COBRANÇA (pagamentos das últimas 3 peladas) =====
+    let cobrancaCache = []; // [{ id, data, pagamentos, arquivada, resumo }]
+
+    async function carregarCobranca() {
+      const c = document.getElementById('conteudoCobranca');
+      if (!c) return;
+      c.innerHTML = '<p class="vazio">Carregando...</p>';
+
+      const peladas = [];
+      // Pelada atual (em andamento), se já houver pagantes
+      if (Object.keys(pagamentos).length > 0) {
+        peladas.push({ id: 'atual', data: new Date().toLocaleDateString('pt-BR'), pagamentos, arquivada: false });
+      }
+
+      // Última arquivada (ou as 2 últimas, se ainda não há pelada atual)
+      historicoRecente(peladas.length > 0 ? 1 : 2).forEach(row => {
+        const resumo = row.resumo || {};
+        if (!resumo.pagamentos) resumo.pagamentos = {};
+        peladas.push({
+          id: row.id,
+          data: row.data ? row.data.split('-').reverse().join('/') : '',
+          pagamentos: resumo.pagamentos,
+          arquivada: true,
+          resumo
+        });
+      });
+
+      cobrancaCache = peladas;
+
+      if (peladas.length === 0) {
+        c.innerHTML = '<p class="vazio">Nenhuma pelada com pagamentos ainda. Marque os pagantes e, ao iniciar a próxima pelada, o histórico de cobrança começa a acumular.</p>';
+        return;
+      }
+      c.innerHTML = renderCobranca(peladas);
+    }
+
+    // Lista de pendentes ordenada (mais peladas devendo primeiro)
+    function pendentesDe(peladas) {
+      const nomes = new Set();
+      peladas.forEach(p => Object.keys(p.pagamentos).forEach(n => nomes.add(n)));
+      const pend = {};
+      nomes.forEach(n => { pend[n] = peladas.reduce((s, p) => s + (p.pagamentos[n] === 'devendo' ? 1 : 0), 0); });
+      const ordenados = Array.from(nomes).sort((a, b) => (pend[b] - pend[a]) || a.localeCompare(b));
+      return { pend, ordenados, pendentes: ordenados.filter(n => pend[n] > 0) };
+    }
+
+    function renderCobranca(peladas) {
+      const { pend, ordenados, pendentes } = pendentesDe(peladas);
+
+      let html = `<button class="btn-whats btn-bloco" onclick="cobrarPendentes()">${icone('message', 16)}Cobrar pendentes (${pendentes.length})</button>`;
+
+      if (pendentes.length === 0) {
+        html += '<div class="stat"><div class="stat-valor" style="font-size:1rem">Ninguém está pendente nas últimas peladas.</div></div>';
+      } else {
+        html += '<div class="stat"><small>Pendentes</small><ul class="ranking" style="margin-top:6px">';
+        pendentes.forEach(n => {
+          html += `<li class="ranking-item"><span>${n}</span><strong style="color:var(--dg)">${pend[n]}× devendo</strong></li>`;
+        });
+        html += '</ul></div>';
+      }
+
+      // Matriz jogador × pelada
+      html += '<div class="tabela-wrap"><table class="cobranca-tabela"><thead><tr><th>Jogador</th>';
+      peladas.forEach(p => { html += `<th>${p.arquivada ? p.data : 'Hoje'}</th>`; });
+      html += '</tr></thead><tbody>';
+      ordenados.forEach(n => {
+        const nomeSeguro = String(n).replace(/'/g, "\\'");
+        html += `<tr><td class="cob-nome">${n}</td>`;
+        peladas.forEach(p => {
+          const st = p.pagamentos[n];
+          if (st === undefined) {
+            html += '<td class="cob-cel"><span style="color:var(--di)">—</span></td>';
+          } else {
+            const pago = st === 'pago';
+            html += `<td class="cob-cel"><button class="cob-btn ${pago ? 'pago' : 'devendo'}" onclick="alternarCobranca('${p.id}', '${nomeSeguro}')">${pago ? 'Pago' : 'Deve'}</button></td>`;
+          }
+        });
+        html += '</tr>';
+      });
+      return html + '</tbody></table></div>';
+    }
+
+    async function alternarCobranca(peladaId, nome) {
+      const pelada = cobrancaCache.find(p => String(p.id) === String(peladaId));
+      if (!pelada) return;
+      const novo = pelada.pagamentos[nome] === 'pago' ? 'devendo' : 'pago';
+
+      if (!pelada.arquivada) {
+        // Pelada atual: mesma fonte da aba Pagantes (sincroniza para todos)
+        snapshotEstado();
+        pagamentos[nome] = novo;
+        pelada.pagamentos = pagamentos;
+        salvarEstado();
+        atualizarListaPagantesUI();
+      } else {
+        // Pelada arquivada: atualiza o registro no histórico deste aparelho
+        pelada.pagamentos[nome] = novo;
+        pelada.resumo.pagamentos = pelada.pagamentos;
+        const lista = lerHistorico();
+        const item = lista.find(h => String(h.id) === String(pelada.id));
+        if (item) { item.resumo = pelada.resumo; gravarHistorico(lista); }
+      }
+      const c = document.getElementById('conteudoCobranca');
+      if (c) c.innerHTML = renderCobranca(cobrancaCache);
+    }
+
+    // Abre o WhatsApp com a lista de pendentes das últimas peladas
+    function cobrarPendentes() {
+      const { pend, pendentes } = pendentesDe(cobrancaCache);
+      if (pendentes.length === 0) { alert('🎉 Ninguém está pendente nas últimas peladas!'); return; }
+
+      let msg = tituloWhats();
+      msg += `💰 *Pendências das últimas peladas* (${pendentes.length}):\n`;
+      pendentes.forEach(n => { msg += `• ${n}${pend[n] > 1 ? ` (${pend[n]} peladas)` : ''}\n`; });
+      msg += linhasPixWhats();
+      msg += '\n\nBora acertar? 🙏';
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    // ----- SISTEMA DE MENU & ABAS -----
+    function abrirMenu() {
+      atualizarListaPagantesUI();
+      atualizarMensalistasUI();
+      atualizarRelatorioUI();
+      document.getElementById('menuModal').classList.add('aberto');
+      requestAnimationFrame(posicionarIndicadorAba);
+    }
+
+    function fecharMenu() {
+      document.getElementById('menuModal').classList.remove('aberto');
+    }
+
+    const ABAS = {
+      pagantes:  { botao: 'tabPagantesBtn',  view: 'abaPagantesView',  carregar: () => { atualizarListaPagantesUI(); atualizarMensalistasUI(); } },
+      relatorio: { botao: 'tabRelatorioBtn', view: 'abaRelatorioView', carregar: () => atualizarRelatorioUI() },
+      historico: { botao: 'tabHistoricoBtn', view: 'abaHistoricoView', carregar: () => carregarHistorico() },
+      cobranca:  { botao: 'tabCobrancaBtn',  view: 'abaCobrancaView',  carregar: () => carregarCobranca() },
+      pix:       { botao: 'tabPixBtn',       view: 'abaPixView',       carregar: () => renderPix() },
+      jogadores: { botao: 'tabJogadoresBtn', view: 'abaJogadoresView', carregar: () => atualizarCadastroUI() },
+      config:    { botao: 'tabConfigBtn',    view: 'abaConfigView',    carregar: () => renderConfigForm('cfgForm') }
+    };
+
+    function mudarAba(aba) {
+      if (!ABAS[aba]) return;
+      Object.keys(ABAS).forEach(k => {
+        document.getElementById(ABAS[k].botao).classList.toggle('ativa', k === aba);
+        document.getElementById(ABAS[k].view).classList.toggle('ativa', k === aba);
+      });
+      ABAS[aba].carregar();
+      posicionarIndicadorAba();
+    }
+
+    // Pílula branca que desliza até a aba ativa
+    function posicionarIndicadorAba() {
+      const ind = document.getElementById('abaIndicador');
+      const ativa = document.querySelector('.aba.ativa');
+      if (!ind || !ativa) return;
+      ind.style.width = ativa.offsetWidth + 'px';
+      ind.style.transform = `translateX(${ativa.offsetLeft}px)`;
+      const abas = document.getElementById('abas');
+      if (abas) {
+        const alvo = ativa.offsetLeft - (abas.clientWidth - ativa.offsetWidth) / 2;
+        abas.scrollLeft = Math.max(0, alvo);
+      }
+    }
+
+    function copiarChavePix() {
+      copiarTexto(config.pixChave, `✅ Chave Pix (${config.pixChave}) copiada com sucesso!`);
+    }
+
+    // ----- SISTEMA DE PAGANTES -----
+    function registrarPagante(nome) {
+      if (!pagamentos[nome]) {
+        pagamentos[nome] = ehMensalista(nome) ? 'pago' : 'devendo';
+      }
+    }
+
+    function ehMensalista(nome) {
+      const nomeUpper = nome.toUpperCase();
+      return mensalistas.some(m => m && nomeUpper.includes(m.toUpperCase()));
+    }
+
+    // ----- MENSALISTAS (configurável) -----
+    function atualizarMensalistasUI() {
+      const c = document.getElementById('listaMensalistas');
+      if (!c) return;
+      if (!mensalistas.length) {
+        c.innerHTML = '<p class="vazio" style="text-align:left; margin:0;">Nenhum mensalista cadastrado.</p>';
+        return;
+      }
+      c.innerHTML = mensalistas.map(m => {
+        const seguro = String(m).replace(/'/g, "\\'");
+        return `<span class="chip">${m}<button onclick="removerMensalista('${seguro}')" aria-label="Remover ${m}">${icone('x', 14)}</button></span>`;
+      }).join('');
+    }
+
+    function adicionarMensalista() {
+      const inp = document.getElementById('inputMensalista');
+      const nome = inp.value.trim();
+      if (!nome) return;
+      snapshotEstado();
+      if (!mensalistas.some(m => m.toUpperCase() === nome.toUpperCase())) {
+        mensalistas.push(nome);
+        // Marca como pago quem já está cadastrado e bate com o nome
+        Object.keys(pagamentos).forEach(n => {
+          if (n.toUpperCase().includes(nome.toUpperCase())) pagamentos[n] = 'pago';
+        });
+      }
+      inp.value = '';
+      atualizarMensalistasUI();
+      atualizarListaPagantesUI();
+      salvarEstado();
+    }
+
+    function removerMensalista(nome) {
+      snapshotEstado();
+      mensalistas = mensalistas.filter(m => m !== nome);
+      atualizarMensalistasUI();
+      salvarEstado();
+    }
+
+    // ----- NÍVEIS (estrelas dos jogadores) -----
+    function nomesConhecidos() {
+      const set = new Set();
+      Object.keys(estrelas).forEach(n => set.add(n));
+      Object.keys(pagamentos).forEach(n => set.add(n));
+      listaCadastrada().forEach(n => set.add(n)); // todos os jogadores cadastrados aparecem nos Níveis
+      return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }
+
+    // Controles da tela de Níveis (só visual, não sincroniza)
+    let niveisOrdem = 'nome';   // 'nome' | 'estrela'
+    let niveisFiltro = 0;        // 0 = todas as estrelas | 1..5 = só esse nível
+    function ordenarNiveis(modo) { niveisOrdem = modo; atualizarNiveisUI(); }
+    function filtrarNiveis(n) { niveisFiltro = n; atualizarNiveisUI(); }
+
+    function atualizarNiveisUI() {
+      const c = document.getElementById('listaNiveis');
+      const ctrl = document.getElementById('niveisControles');
+      if (!c) return;
+
+      const todos = nomesConhecidos();
+
+      // Barra de controles (ordenar + filtrar)
+      if (ctrl) {
+        let chips = `<button class="filtro-chip ${niveisFiltro === 0 ? 'ativo' : ''}" onclick="filtrarNiveis(0)">Todas</button>`;
+        for (let i = 5; i >= 1; i--) {
+          chips += `<button class="filtro-chip ${niveisFiltro === i ? 'ativo' : ''}" onclick="filtrarNiveis(${i})">${i}★</button>`;
+        }
+        ctrl.innerHTML =
+          `<div class="niveis-linha"><span class="ctrl-label">Ordenar</span>` +
+          `<button class="ord-btn ${niveisOrdem === 'nome' ? 'ativo' : ''}" onclick="ordenarNiveis('nome')">A-Z</button>` +
+          `<button class="ord-btn ${niveisOrdem === 'estrela' ? 'ativo' : ''}" onclick="ordenarNiveis('estrela')">Nível</button></div>` +
+          `<div class="niveis-linha"><span class="ctrl-label">Filtrar</span>${chips}</div>`;
+      }
+
+      // Filtra e ordena
+      let nomes = todos.slice();
+      if (niveisFiltro >= 1 && niveisFiltro <= 5) {
+        nomes = nomes.filter(n => estrelasDe(n) === niveisFiltro);
+      }
+      if (niveisOrdem === 'estrela') {
+        nomes.sort((a, b) => (estrelasDe(b) - estrelasDe(a)) || a.localeCompare(b));
+      } else {
+        nomes.sort((a, b) => a.localeCompare(b));
+      }
+
+      if (!nomes.length) {
+        c.innerHTML = `<p class="vazio">${
+          todos.length ? 'Nenhum jogador com esse filtro.' : 'Nenhum jogador ainda. Sorteie uma pelada ou adicione nomes acima para avaliar.'
+        }</p>`;
+        return;
+      }
+
+      c.innerHTML = nomes.map(n => {
+        const e = estrelasDe(n);
+        const seguro = String(n).replace(/'/g, "\\'");
+        let estrelasHtml = '';
+        for (let i = 1; i <= 5; i++) {
+          estrelasHtml += `<button class="estrela-btn ${i <= e ? 'on' : ''}" onclick="definirEstrela('${seguro}', ${i})">★</button>`;
+        }
+        // ✕ só para quem não está na pelada de hoje (o sorteio ainda precisa de quem joga)
+        // Cadastrados saem pela aba Jogadores; aqui o ✕ é só para nomes avulsos (antigos/errados)
+        const remover = (jogaHoje(n) || listaCadastrada().includes(n))
+          ? '<span class="nivel-sem-remover"></span>'
+          : `<button class="btn-icone btn-sair" aria-label="Remover ${n} dos níveis" onclick="removerJogadorNivel('${seguro}')">${icone('x', 14)}</button>`;
+        return `<div class="nivel-item" data-nome="${n}"><span class="nivel-nome">${n} <span class="nivel-badge">${e}★</span></span><div class="nivel-acoes"><div class="nivel-estrelas">${estrelasHtml}</div>${remover}</div></div>`;
+      }).join('');
+    }
+
+    // Está na pelada de hoje: num time/fila ou na lista de pagantes
+    function jogaHoje(nome) {
+      return pagamentos[nome] !== undefined || times.some(t => t.jogadores.includes(nome));
+    }
+
+    function removerJogadorNivel(nome) {
+      if (jogaHoje(nome) || listaCadastrada().includes(nome)) return;
+      if (!confirm(`Remover ${nome} dos níveis?`)) return;
+      snapshotEstado();
+      delete estrelas[nome];
+      atualizarNiveisUI();
+      salvarEstado();
+    }
+
+    function definirEstrela(nome, n) {
+      snapshotEstado();
+      estrelas[nome] = n;
+      atualizarNiveisUI();
+      // A estrela tocada dá um "pulo"
+      document.querySelectorAll('.nivel-item').forEach(li => {
+        if (li.dataset.nome !== nome) return;
+        const estrela = li.querySelectorAll('.estrela-btn')[n - 1];
+        if (estrela) estrela.classList.add('pop');
+      });
+      salvarEstado();
+    }
+
+    function adicionarJogadorNivel() {
+      const inp = document.getElementById('inputNivelNome');
+      const nome = limparNome(inp.value);
+      if (!nome) return;
+      snapshotEstado();
+      if (estrelas[nome] === undefined) estrelas[nome] = 3;
+      inp.value = '';
+      atualizarNiveisUI();
+      salvarEstado();
+    }
+
+    function abrirNiveis() {
+      atualizarNiveisUI();
+      document.getElementById('niveisModal').classList.add('aberto');
+    }
+
+    function fecharNiveis() {
+      document.getElementById('niveisModal').classList.remove('aberto');
+    }
+
+    // Gesto secreto: 5 toques no subtítulo abrem a tela de Níveis (só organizadores sabem)
+    let toquesNivel = 0, toquesNivelTimer = null;
+    function tentarAbrirNiveis() {
+      toquesNivel++;
+      clearTimeout(toquesNivelTimer);
+      toquesNivelTimer = setTimeout(() => { toquesNivel = 0; }, 1500);
+      if (toquesNivel >= 5) { toquesNivel = 0; abrirNiveis(); }
+    }
+
+    // botao (opcional): o botão tocado. Com ele, só a linha muda e o toggle desliza;
+    // sem ele (ex.: vindo de outro lugar), a lista inteira é redesenhada.
+    function alternarPagamento(nome, statusClick, botao) {
+      if (pagamentos[nome] === statusClick) return;
+      snapshotEstado();
+      pagamentos[nome] = statusClick;
+      const toggle = botao && botao.closest ? botao.closest('.toggle-pago') : null;
+      if (toggle) {
+        toggle.classList.toggle('pago', statusClick === 'pago');
+        toggle.classList.toggle('devendo', statusClick === 'devendo');
+        const nomeEl = toggle.closest('.pagante').querySelector('.pagante-nome');
+        nomeEl.classList.toggle('pago', statusClick === 'pago');
+        nomeEl.classList.toggle('devendo', statusClick === 'devendo');
+        atualizarBotaoCobrar();
+      } else {
+        atualizarListaPagantesUI();
+      }
+      salvarEstado();
+    }
+
+    function removerPagante(nome) {
+      if (!confirm(`Remover ${nome} da lista de pagantes?`)) return;
+      snapshotEstado();
+      delete pagamentos[nome];
+      atualizarListaPagantesUI();
+      salvarEstado();
+    }
+
+    // Monta uma mensagem e abre o WhatsApp para cobrar quem ainda não pagou
+    function cobrarDevedores() {
+      const devedores = Object.keys(pagamentos).filter(n => pagamentos[n] === 'devendo').sort();
+      if (devedores.length === 0) {
+        alert('🎉 Todo mundo já pagou! Ninguém está devendo.');
+        return;
+      }
+
+      let msg = tituloWhats();
+      msg += `💰 *Ainda falta pagar a pelada* (${devedores.length}):\n`;
+      devedores.forEach(n => { msg += `• ${n}\n`; });
+      msg += linhasPixWhats();
+      msg += '\n\nAssim que pagar, manda o comprovante aqui! 🙏';
+
+      const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
+      window.open(url, '_blank');
+    }
+
+    function atualizarBotaoCobrar() {
+      const btnCobrar = document.getElementById('btnCobrar');
+      if (!btnCobrar) return;
+      const qtdDev = Object.values(pagamentos).filter(s => s === 'devendo').length;
+      btnCobrar.innerHTML = `${icone('message', 16)}Cobrar quem falta pagar${qtdDev > 0 ? ` (${qtdDev})` : ''}`;
+    }
+
+    function atualizarListaPagantesUI() {
+      const container = document.getElementById('listaPagantes');
+      const nomesCadastrados = Object.keys(pagamentos).sort();
+      atualizarBotaoCobrar();
+
+      if (nomesCadastrados.length === 0) {
+        container.innerHTML = '<p class="vazio">Nenhum jogador cadastrado ainda.</p>';
+        return;
+      }
+
+      container.innerHTML = nomesCadastrados.map(nome => {
+        const status = pagamentos[nome] === 'pago' ? 'pago' : 'devendo';
+        const seguro = String(nome).replace(/'/g, "\\'");
+        return `
+          <div class="pagante">
+            <span class="pagante-nome ${status}">${nome}</span>
+            <span class="pagante-acoes">
+              <span class="toggle-pago ${status}">
+                <button class="op-pago" onclick="alternarPagamento('${seguro}', 'pago', this)">Pago</button>
+                <button class="op-deve" onclick="alternarPagamento('${seguro}', 'devendo', this)">Deve</button>
+              </span>
+              <button class="btn-icone" title="Remover da lista" aria-label="Remover ${nome}" onclick="removerPagante('${seguro}')">${icone('trash', 15)}</button>
+            </span>
+          </div>`;
+      }).join('');
+    }
+
+    // ----- RELATÓRIO -----
+    function plural(n, um, varios) { return `${n} ${n === 1 ? um : varios}`; }
+
+    // Lista com barra proporcional ao maior valor
+    function renderRanking(mapa, chaves) {
+      if (!chaves.length) return '<li class="vazio">Sem dados</li>';
+      const max = Math.max(1, ...chaves.map(k => mapa[k] || 0));
+      return chaves.map(k => `
+        <li class="ranking-item">
+          <span class="ranking-nome">${k}</span>
+          <span class="ranking-barra"><i style="width:${Math.round(((mapa[k] || 0) / max) * 100)}%"></i></span>
+          <span class="ranking-valor">${mapa[k] || 0}</span>
+        </li>`).join('');
+    }
+
+    // Abre o WhatsApp com a artilharia da pelada do dia (igual à cobrança)
+    function enviarArtilharia() {
+      const art = ordenarPorValor(golsJogadores);
+      if (!art.length) return alert('Ninguém fez gol ainda nesta pelada.');
+
+      const medalhas = ['🥇', '🥈', '🥉'];
+      let msg = tituloWhats();
+      msg += `🥅 *Artilharia da pelada* (${new Date().toLocaleDateString('pt-BR')}):\n`;
+      art.forEach((n, i) => { msg += `${medalhas[i] || `${i + 1}.`} ${n} — ${plural(golsJogadores[n], 'gol', 'gols')}\n`; });
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    // O Relatório mostra só a artilharia da pelada (zera a cada nova pelada).
+    // Vitórias, derrotas e gols por time continuam sendo contados e vão para o Histórico.
+    function atualizarRelatorioUI() {
+      const art = ordenarPorValor(golsJogadores);
+      document.getElementById('topArtilheiro').innerHTML = art.length
+        ? `${art[0]} <em>· ${plural(golsJogadores[art[0]], 'gol', 'gols')}</em>`
+        : 'Sem gols ainda';
+      document.getElementById('rankingArtilhariaList').innerHTML = renderRanking(golsJogadores, art);
+    }
+
+    // --------------------------------
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && rodando) {
+        tickTimer();
+      }
+    });
+
+    function tocarAlarme() {
+      pararAlarme();
+      document.body.classList.add('tempo-esgotado'); // tela pisca em vermelho junto com a sirene
+      const audio = document.getElementById('audioSirene');
+      document.getElementById('btnStopAlarm').style.display = 'block';
+
+      if (audio) {
+        audio.currentTime = 0;
+        let promise = audio.play();
+        if (promise !== undefined) {
+          promise.catch(() => falarVozBackup());
+        }
+      } else {
+        falarVozBackup();
+      }
+
+      alarmeTimeout = setTimeout(() => { pararAlarme(); }, 10000);
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification("⚽ " + nomeApp().toUpperCase(), {
+            body: "ACABOU O TEMPO!",
+            vibrate: [500, 200, 500, 200, 500]
+          });
+        } catch(e) {}
+      }
+    }
+
+    function falarVozBackup() {
+      if ('speechSynthesis' in window) {
+        let msg = new SpeechSynthesisUtterance('Atenção, tempo esgotado!');
+        msg.lang = 'pt-BR'; msg.rate = 1.1; window.speechSynthesis.speak(msg);
+      }
+    }
+
+    function pararAlarme() {
+      const audio = document.getElementById('audioSirene');
+      if (audio) { audio.pause(); audio.currentTime = 0; }
+      if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); }
+      if (alarmeTimeout) { clearTimeout(alarmeTimeout); alarmeTimeout = null; }
+      document.body.classList.remove('tempo-esgotado');
+      document.getElementById('btnStopAlarm').style.display = 'none';
+    }
+
+    function formatarTempo(s) {
+      if (s < 0) s = 0;
+      const minutos = Math.floor(s / 60);
+      const segundos = s % 60;
+      return `${minutos < 10 ? '0'+minutos : minutos}:${segundos < 10 ? '0'+segundos : segundos}`;
+    }
+
+    function atualizarDisplayTimer() {
+      const texto = formatarTempo(tempoRestanteSeg);
+      const baixo = tempoRestanteSeg <= 60;
+      const disp = document.getElementById('timerDisplay');
+      const fs = document.getElementById('fullscreenDisplay');
+      disp.innerText = texto;
+      fs.innerText = texto;
+      disp.classList.toggle('baixo', baixo);
+      fs.classList.toggle('baixo', baixo);
+      const p = Math.max(0, Math.min(1, tempoRestanteSeg / duracaoJogoSeg()));
+      document.querySelectorAll('.progresso').forEach(el => {
+        el.style.setProperty('--p', p);
+        el.classList.toggle('baixo', baixo);
+      });
+    }
+
+    // ===== CRONÔMETRO SINCRONIZADO (mesmo tempo em todos os aparelhos) =====
+    // Quando rodando, o tempo é calculado a partir de um horário-alvo
+    // (tempoFinalTimestamp) que é compartilhado na nuvem. Assim cada aparelho
+    // mostra exatamente o mesmo tempo, mesmo entrando depois.
+    let ultimoAlarmeFim = null; // guarda o "fim" já alarmado, p/ tocar a sirene 1x por partida
+
+    function atualizarBotoesTimer() {
+      const btn = document.getElementById('btnStartPause');
+      const btnFs = document.getElementById('btnFsPause');
+      const status = document.getElementById('statusTimer');
+      const pausar = `${icone('pause', 16)}Pausar`;
+      if (btn) btn.innerHTML = rodando ? pausar : `${icone('play', 16)}Play`;
+      if (btnFs) btnFs.innerHTML = rodando ? pausar : `${icone('play', 16)}Continuar`;
+      if (status) status.innerText = rodando ? '● ao vivo' : '';
+    }
+
+    // ===== RELÓGIO COMUM =====
+    // Cada aparelho tem o relógio um pouco diferente (segundos de diferença). O cronômetro usa
+    // a hora do SERVIDOR do site (cabeçalho "Date"), assim todos mostram o mesmo tempo.
+    let offsetRelogio = 0; // ms a somar ao relógio deste aparelho para chegar na hora do servidor
+    function agora() { return Date.now() + offsetRelogio; }
+
+    async function calibrarRelogio() {
+      if (typeof fetch === 'undefined' || location.protocol === 'file:') return;
+      // O "Date" do servidor só tem segundos. Fazemos requisições seguidas até o segundo virar:
+      // a virada aconteceu entre as duas últimas medições → precisão de ~0,1 s.
+      let anterior = null;
+      try {
+        for (let i = 0; i < 30; i++) {
+          const t0 = Date.now();
+          const r = await fetch('/manifest.webmanifest?relogio=' + t0, { method: 'HEAD', cache: 'no-store' });
+          const t1 = Date.now();
+          const d = Date.parse(r.headers.get('date'));
+          if (isNaN(d)) return;
+          const meio = (t0 + t1) / 2;
+          if (anterior && d > anterior.d) {
+            offsetRelogio = Math.round(d - (anterior.meio + meio) / 2);
+            if (rodando) tickTimer();
+            return;
+          }
+          anterior = { d, meio };
+          await new Promise(ok => setTimeout(ok, 60));
+        }
+        if (anterior) offsetRelogio = Math.round(anterior.d + 500 - anterior.meio); // sem virada: aproximação
+      } catch (e) { /* sem rede: fica com o relógio do aparelho */ }
+    }
+
+    function tickTimer() {
+      if (!rodando) return;
+      const restante = Math.round((tempoFinalTimestamp - agora()) / 1000);
+      if (restante > 0) {
+        tempoRestanteSeg = restante;
+        atualizarDisplayTimer();
+      } else {
+        tempoRestanteSeg = 0;
+        atualizarDisplayTimer();
+        finalizarTempoLocal();
+      }
+    }
+
+    function iniciarTickLocal() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(tickTimer, 250);
+      tickTimer();
+    }
+
+    function finalizarTempoLocal() {
+      clearInterval(timerInterval); timerInterval = null;
+      rodando = false;
+      atualizarBotoesTimer();
+      // Toca a sirene 1x por partida e apenas se o tempo ACABOU de expirar
+      // (evita que quem abre a página depois do tempo esgotado ouça a sirene atrasada).
+      if (ultimoAlarmeFim !== tempoFinalTimestamp && tempoFinalTimestamp && (agora() - tempoFinalTimestamp) < 12000) {
+        ultimoAlarmeFim = tempoFinalTimestamp;
+        tocarAlarme();
+      }
+    }
+
+    // Ajusta o cronômetro local ao estado recebido da nuvem (outro aparelho mexeu)
+    function sincronizarTimerLocal() {
+      // Outro celular reiniciou/mudou o tempo depois que a sirene tocou aqui: para a sirene e a borda vermelha
+      if (ultimoAlarmeFim && tempoFinalTimestamp !== ultimoAlarmeFim) pararAlarme();
+      if (rodando && tempoFinalTimestamp) {
+        iniciarTickLocal();
+      } else {
+        clearInterval(timerInterval); timerInterval = null;
+        atualizarDisplayTimer();
+      }
+      atualizarBotoesTimer();
+    }
+
+    function abrirTelaCheia() { document.getElementById('fullscreenTimer').style.display = 'flex'; }
+    function fecharTelaCheia() { document.getElementById('fullscreenTimer').style.display = 'none'; }
+
+    function toggleTimer() {
+      if ("Notification" in window && Notification.permission !== "granted") Notification.requestPermission();
+      pararAlarme();
+
+      const audio = document.getElementById('audioSirene');
+      if (audio) audio.load();
+
+      if (!rodando) {
+        if (times.length >= 2) {
+          let t1 = times[0]; let t2 = times[1];
+          if ((t1.partidasSeguidas || 0) === 2) {
+            alert(`⚠️ ATENÇÃO: ${nomeTime(t1.id)} vai para a 3ª partida seguida e sairá após esta rodada!`);
+          } else if ((t2.partidasSeguidas || 0) === 2) {
+            alert(`⚠️ ATENÇÃO: ${nomeTime(t2.id)} vai para a 3ª partida seguida e sairá após esta rodada!`);
+          }
+        }
+
+        if (tempoRestanteSeg <= 0) tempoRestanteSeg = duracaoJogoSeg();
+        tempoFinalTimestamp = agora() + (tempoRestanteSeg * 1000);
+        rodando = true;
+        iniciarTickLocal();
+      } else {
+        // Pausa: congela o tempo restante no momento
+        tempoRestanteSeg = Math.max(0, Math.round((tempoFinalTimestamp - agora()) / 1000));
+        rodando = false;
+        clearInterval(timerInterval); timerInterval = null;
+      }
+
+      atualizarBotoesTimer();
+      atualizarDisplayTimer();
+      salvarEstado(true); // propaga o cronômetro para todos os aparelhos (sem espera)
+    }
+
+    function resetTimer() {
+      pararAlarme(); clearInterval(timerInterval); timerInterval = null; rodando = false;
+      tempoRestanteSeg = duracaoJogoSeg();
+      tempoFinalTimestamp = null;
+      atualizarBotoesTimer();
+      fecharTelaCheia(); atualizarDisplayTimer();
+      salvarEstado(); // propaga o "reiniciar" para todos os aparelhos
+    }
+
+    // Admin troca o modo do jogo a qualquer momento (reseta o relógio para a nova duração)
+    function definirModoJogo(modo) {
+      if (modo !== '7e2' && modo !== '10min') return;
+      if (modo === modoJogo) return;
+      snapshotEstado();
+      modoJogo = modo;
+      resetTimer();     // ajusta o relógio à nova duração (parado) e propaga para todos
+      atualizarTela();  // atualiza o seletor e as legendas
+    }
+
+    // Desenha o seletor de modo e a legenda (reflete o modo atual)
+    function atualizarSeletorModo() {
+      const sel = document.getElementById('seletorModo');
+      if (sel) {
+        sel.innerHTML =
+          `<button class="${modoJogo === '7e2' ? 'ativo' : ''}" onclick="definirModoJogo('7e2')">7 min · 2 gols</button>` +
+          `<button class="${modoJogo === '10min' ? 'ativo' : ''}" onclick="definirModoJogo('10min')">10 min · 2 gols</button>`;
+      }
+      const leg = document.getElementById('modoLegenda');
+      if (leg) {
+        leg.innerText = modoJogo === '10min'
+          ? '10 minutos ou 2 gols encerram a partida'
+          : '7 minutos ou 2 gols encerram a partida';
+      }
+    }
+
+    // Limpa uma linha da lista: tira a numeração ("1 -", "5-", "17 -") e deixa em MAIÚSCULO
+    function limparNome(linha) {
+      return String(linha)
+        .replace(/^\s*\d+\s*[-–—.)]*\s*/, '')
+        .trim()
+        .toUpperCase();
+    }
+
+    // Nível de um jogador (1..5). Sem nota = 3 (média).
+    function estrelasDe(nome) {
+      const e = estrelas[nome];
+      return (e >= 1 && e <= 5) ? e : 3;
+    }
+
+    // Monta times EQUILIBRADOS pelas estrelas:
+    // - espalha os craques (5⭐ evitam cair no mesmo time);
+    // - sempre coloca o próximo mais forte no time mais fraco (nivela: junta fracos com fortes).
+    // Mantém times de 4 (o último pode ser menor), pra não brigar com o recomporTimes.
+    function montarTimesEquilibrados(nomes) {
+      const N = nomes.length;
+      const T = Math.max(1, Math.ceil(N / 4));
+      const rem = N - 4 * (T - 1); // tamanho do último time (1..4)
+      const lista = nomes.map(n => ({ nome: n, e: estrelasDe(n) }));
+      lista.sort((a, b) => (b.e - a.e) || (Math.random() - 0.5));
+
+      const teams = Array.from({ length: T }, (_, i) => ({
+        jogadores: [], soma: 0, tem5: false, cap: (i < T - 1 ? 4 : rem)
+      }));
+
+      lista.forEach(p => {
+        let cand = teams.filter(t => t.jogadores.length < t.cap);
+        if (p.e >= 5) {
+          const sem5 = cand.filter(t => !t.tem5);
+          if (sem5.length) cand = sem5; // 5⭐ prefere time sem outro 5⭐
+        }
+        // vai para o time mais fraco (menor soma), depois o menos cheio
+        cand.sort((a, b) => (a.soma - b.soma) || (a.jogadores.length - b.jogadores.length) || (Math.random() - 0.5));
+        const alvo = cand[0];
+        alvo.jogadores.push(p.nome);
+        alvo.soma += p.e;
+        if (p.e >= 5) alvo.tem5 = true;
+      });
+
+      return teams.map(t => t.jogadores);
+    }
+
+    // ===== LISTA PRONTA DE JOGADORES (busca no cadastro inicial) =====
+    // Começa vazia: cada dono cadastra os jogadores dele (primeiro acesso ou aba Jogadores)
+    const LISTA_JOGADORES = [];
+    const LISTA_REVISAO = 1;
+    const ADICOES_LISTA = [];
+    let selecionadosSorteio = [];
+    // Lista editável (aba Jogadores), salva na nuvem. Começa com a lista pronta acima.
+    let jogadoresCadastrados = LISTA_JOGADORES.slice();
+
+    function semAcento(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+
+    function listaCadastrada() {
+      return Array.from(new Set(jogadoresCadastrados.map(limparNome))).sort((a, b) => a.localeCompare(b));
+    }
+
+    // ----- Aba Jogadores: cadastrar, editar, remover -----
+    function atualizarCadastroUI() {
+      const c = document.getElementById('listaCadastro');
+      if (!c) return;
+      const lista = listaCadastrada();
+      document.getElementById('cadastroQtd').innerText = `${lista.length} jogadores cadastrados`;
+      c.innerHTML = lista.map(n => {
+        const s = String(n).replace(/'/g, "\\'");
+        return `<div class="pagante"><span>${n}</span><span class="pagante-acoes">
+          <button class="btn-icone" aria-label="Editar ${n}" onclick="editarCadastro('${s}')">${icone('pencil', 15)}</button>
+          <button class="btn-icone btn-sair" aria-label="Remover ${n}" onclick="removerCadastro('${s}')">${icone('x', 15)}</button>
+        </span></div>`;
+      }).join('') || '<p class="vazio">Nenhum jogador cadastrado.</p>';
+    }
+
+    function cadastrarJogador() {
+      const inp = document.getElementById('inputCadastroJogador');
+      const nome = limparNome(inp.value);
+      if (!nome) return;
+      if (listaCadastrada().includes(nome)) return alert(`${nome} já está cadastrado.`);
+      snapshotEstado();
+      jogadoresCadastrados.push(nome);
+      inp.value = '';
+      atualizarCadastroUI();
+      salvarEstado();
+    }
+
+    function editarCadastro(nome) {
+      const digitado = prompt('Novo nome do jogador:', nome);
+      if (digitado === null) return;
+      const novo = limparNome(digitado);
+      if (!novo || novo === nome) return;
+      if (listaCadastrada().includes(novo)) return alert(`${novo} já está cadastrado.`);
+      snapshotEstado();
+      jogadoresCadastrados = jogadoresCadastrados.map(n => (limparNome(n) === nome ? novo : n));
+      atualizarCadastroUI();
+      salvarEstado();
+    }
+
+    function removerCadastro(nome) {
+      if (!confirm(`Remover ${nome} da lista de jogadores?`)) return;
+      snapshotEstado();
+      jogadoresCadastrados = jogadoresCadastrados.filter(n => limparNome(n) !== nome);
+      atualizarCadastroUI();
+      salvarEstado();
+    }
+
+    // Nomes da lista com alguma palavra começando com o texto digitado
+    function filtrarLista(texto) {
+      const q = semAcento(texto.trim());
+      if (!q) return [];
+      return listaCadastrada().filter(n => semAcento(n).split(/\s+/).some(p => p.startsWith(q)));
+    }
+
+    function sugestoesPara(texto) {
+      return filtrarLista(texto).filter(n => !selecionadosSorteio.includes(n)).slice(0, 15);
+    }
+
+    // Acha o jogador da lista para um nome vindo do grupo:
+    // igual (sem acento) → ele; "HAMILTON JR" com HAMILTON cadastrado → HAMILTON; senão null (perguntar)
+    function resolverNome(nome) {
+      const lista = listaCadastrada();
+      const alvo = semAcento(nome);
+      const exato = lista.find(n => semAcento(n) === alvo);
+      if (exato) return exato;
+      const partes = alvo.split(/\s+/);
+      const prefixos = lista.filter(n => {
+        const p = semAcento(n).split(/\s+/);
+        return p.length < partes.length && p.every((w, i) => w === partes[i]);
+      });
+      return prefixos.length ? prefixos.sort((a, b) => b.length - a.length)[0] : null;
+    }
+
+    // ===== "QUEM É?" — pergunta os nomes que não estão na lista =====
+    let quemFila = [], quemResolvidos = [], quemDepois = null;
+
+    function resolverComPergunta(nomes, depois) {
+      quemResolvidos = []; quemFila = []; quemDepois = depois;
+      nomes.forEach(n => { const r = resolverNome(n); if (r) adicionarResolvido(r); else quemFila.push(n); });
+      if (!quemFila.length) return finalizarQuem();
+      renderQuem();
+      document.getElementById('quemModal').classList.add('aberto');
+    }
+
+    function adicionarResolvido(n) { if (!quemResolvidos.includes(n)) quemResolvidos.push(n); }
+
+    // Todos os nomes desconhecidos de uma vez, cada um com uma lista para escolher
+    function renderQuem() {
+      const lista = listaCadastrada();
+      document.getElementById('quemTitulo').innerText = quemFila.length === 1
+        ? `Quem é "${quemFila[0]}"?` : `${quemFila.length} nomes não estão na lista`;
+      document.getElementById('quemLinhas').innerHTML = quemFila.map((nome, i) => {
+        // Parecidos (mesmas 3 primeiras letras) primeiro, depois o resto da lista
+        const parecidos = filtrarLista(semAcento(nome).split(/\s+/)[0].slice(0, 3));
+        const resto = lista.filter(n => !parecidos.includes(n));
+        const opcao = n => `<option value="${n}">${n}</option>`;
+        return `
+          <div class="quem-linha">
+            <span class="quem-nome">${nome}</span>
+            <select id="quemSel${i}">
+              <option value="">— escolha —</option>
+              ${parecidos.length ? `<optgroup label="Parecidos">${parecidos.map(opcao).join('')}</optgroup>` : ''}
+              <option value="__novo__">➕ Cadastrar "${nome}" como novo</option>
+              <option value="__tirar__">✕ Tirar (não vai jogar)</option>
+              <optgroup label="Lista">${resto.map(opcao).join('')}</optgroup>
+            </select>
+          </div>`;
+      }).join('');
+    }
+
+    function confirmarQuem() {
+      const escolhas = quemFila.map((_, i) => document.getElementById('quemSel' + i).value);
+      const falta = escolhas.findIndex(v => !v);
+      if (falta >= 0) return alert(`Escolha quem é "${quemFila[falta]}".`);
+      let cadastrouNovo = false;
+      escolhas.forEach((v, i) => {
+        const nome = quemFila[i];
+        if (v === '__tirar__') return;
+        if (v === '__novo__') {
+          if (!listaCadastrada().includes(nome)) { jogadoresCadastrados.push(nome); cadastrouNovo = true; }
+          adicionarResolvido(nome);
+        } else {
+          adicionarResolvido(v);
+        }
+      });
+      if (cadastrouNovo) salvarEstado();
+      finalizarQuem();
+    }
+
+    function cancelarQuem() {
+      quemFila = []; quemDepois = null;
+      document.getElementById('quemModal').classList.remove('aberto');
+    }
+
+    function finalizarQuem() {
+      document.getElementById('quemModal').classList.remove('aberto');
+      quemFila = [];
+      const cb = quemDepois; quemDepois = null;
+      if (cb) cb(quemResolvidos.slice());
+    }
+
+    function buscarJogador() {
+      const inp = document.getElementById('buscaJogador');
+      const box = document.getElementById('sugestoesJogador');
+      const achados = sugestoesPara(inp.value);
+      if (!inp.value.trim()) { box.innerHTML = ''; return; }
+      box.innerHTML = achados.length
+        ? achados.map(n => `<button class="chip-sugestao" onclick="selecionarJogador('${String(n).replace(/'/g, "\\'")}')">${n}</button>`).join('')
+        : '<span class="vazio" style="margin:0;">Nenhum nome na lista — Enter adiciona assim mesmo</span>';
+    }
+
+    // Enter: pega a primeira sugestão; se não houver, adiciona o nome digitado
+    function adicionarDaBusca() {
+      const inp = document.getElementById('buscaJogador');
+      const achados = sugestoesPara(inp.value);
+      const nome = achados.length ? achados[0] : limparNome(inp.value);
+      if (nome) selecionarJogador(nome);
+    }
+
+    function selecionarJogador(nome) {
+      if (!selecionadosSorteio.includes(nome)) selecionadosSorteio.push(nome);
+      const inp = document.getElementById('buscaJogador');
+      inp.value = '';
+      inp.focus();
+      buscarJogador();
+      renderSelecionados();
+    }
+
+    function removerSelecionado(nome) {
+      selecionadosSorteio = selecionadosSorteio.filter(n => n !== nome);
+      renderSelecionados();
+    }
+
+    function renderSelecionados() {
+      const c = document.getElementById('selecionadosJogador');
+      if (!c) return;
+      c.innerHTML = selecionadosSorteio.map(n =>
+        `<span class="chip">${n}<button onclick="removerSelecionado('${String(n).replace(/'/g, "\\'")}')" aria-label="Retirar ${n}">${icone('x', 14)}</button></span>`
+      ).join('');
+    }
+
+    function gerarSorteio() {
+      const texto = document.getElementById('inputNomes').value.trim();
+      // Nomes colados + nomes escolhidos na busca (sem repetir)
+      let nomes = Array.from(new Set([...texto.split('\n').map(limparNome), ...selecionadosSorteio].filter(n => n.length > 0)));
+      if (!nomes.length) return alert("Digite os nomes dos jogadores!");
+      // Confere cada nome com a lista (troca "HAMILTON JR" por HAMILTON, pergunta quem não é conhecido)
+      resolverComPergunta(nomes, iniciarSorteio);
+    }
+
+    function iniciarSorteio(nomes) {
+      if (nomes.length < 4) return alert("Cadastre pelo menos 4 jogadores para formar 1 time!");
+      selecionadosSorteio = []; renderSelecionados();
+
+      snapshotEstado();
+      times = []; contadorTimes = 1;
+      golsA = 0; golsB = 0;
+
+      vitoriasTimes = {};
+      vitoriasJogadores = {};
+      golsTime = {};
+      derrotasTimes = {};
+      derrotasJogadores = {};
+      golsJogadores = {}; golsPartida = {};
+      coresTimes = {};
+
+      // Padrão automático: até 12 jogadores = 10 min + 2 gols; acima = 7 min + 2 gols
+      modoJogo = (nomes.length <= 12) ? '10min' : '7e2';
+
+      nomes.forEach((nome) => {
+        registrarPagante(nome);
+        vitoriasJogadores[nome] = 0;
+      });
+
+      // Sorteio EQUILIBRADO pelas estrelas (espalha os craques, nivela os times)
+      const grupos = montarTimesEquilibrados(nomes);
+      grupos.forEach((jogadores) => {
+        times.push({ id: contadorTimes, jogadores, partidasSeguidas: 0 });
+        vitoriasTimes[contadorTimes] = 0;
+        contadorTimes++;
+      });
+
+      document.getElementById('setup').style.display = 'none';
+      document.getElementById('timerArea').style.display = 'block';
+      document.getElementById('addPlayerArea').style.display = 'block';
+      document.getElementById('gameArea').style.display = 'block';
+      document.getElementById('queueArea').style.display = 'block';
+
+      resetTimer(); atualizarTela();
+      salvarEstado();
+    }
+
+    function adicionarNovoJogador() {
+      const nomeDigitado = limparNome(document.getElementById('novoJogadorNome').value);
+      if (!nomeDigitado) return alert("Digite o nome do jogador!");
+      // Confere com a lista (pergunta "Quem é?" se não conhecer)
+      resolverComPergunta([nomeDigitado], (r) => {
+        if (r.length) incluirJogadorNaPelada(r[0]);
+        else document.getElementById('novoJogadorNome').value = '';
+      });
+    }
+
+    function incluirJogadorNaPelada(nome) {
+      const input = document.getElementById('novoJogadorNome');
+      snapshotEstado();
+      registrarPagante(nome);
+      if (vitoriasJogadores[nome] === undefined) vitoriasJogadores[nome] = 0;
+
+      if (times.length === 0) {
+        times.push({ id: contadorTimes, jogadores: [nome], partidasSeguidas: 0 });
+        vitoriasTimes[contadorTimes] = 0;
+        contadorTimes++;
+      } else {
+        let ultimoTime = times[times.length - 1];
+        if (ultimoTime.jogadores.length < 4) {
+          ultimoTime.jogadores.push(nome);
+        } else {
+          times.push({ id: contadorTimes, jogadores: [nome], partidasSeguidas: 0 });
+          vitoriasTimes[contadorTimes] = 0;
+          contadorTimes++;
+        }
+      }
+      input.value = ''; atualizarTela();
+      salvarEstado();
+
+      const tot = totalAtletas();
+      if (tot === 20) alert('✅ 20 atletas cadastrados — 5 times completos!');
+      else if (tot > 20) alert('🚨 Atenção: já passou de 20 atletas (limite da pelada).');
+    }
+
+    function renderBadgePartidas(qtd) {
+      if (qtd === 2) return `<span class="selo alerta">3º jogo · último</span>`;
+      return `<span class="selo">${qtd}/3 jogos</span>`;
+    }
+
+    // ----- CORES DOS TIMES (o admin escolhe após o sorteio) -----
+    const CORES = {
+      azul:     { nome: 'Azul',     dot: '#3b82f6' },
+      laranja:  { nome: 'Laranja',  dot: '#f97316' },
+      verde:    { nome: 'Verde',    dot: '#22c55e' },
+      vermelho: { nome: 'Vermelho', dot: '#ef4444' },
+      cinza:    { nome: 'Cinza',    dot: '#9ca3af' }
+    };
+    const ORDEM_CORES = ['azul', 'laranja', 'verde', 'vermelho', 'cinza'];
+
+    // Cor de um time: a escolhida (coresTimes) ou a padrão pela ordem de criação
+    function corDoTime(id) {
+      if (coresTimes[id] && CORES[coresTimes[id]]) return coresTimes[id];
+      const i = ((Number(id) - 1) % ORDEM_CORES.length + ORDEM_CORES.length) % ORDEM_CORES.length;
+      return ORDEM_CORES[i];
+    }
+
+    function nomeTime(id) {
+      return `Time ${CORES[corDoTime(id)].nome}`;
+    }
+
+    // Admin define a cor de um time; se a cor já estiver em uso, troca com o outro time (mantém distintas)
+    function definirCorTime(id, cor) {
+      if (!CORES[cor]) return;
+      const atual = corDoTime(id);
+      if (atual === cor) return;
+      snapshotEstado();
+      times.forEach(t => {
+        if (t.id !== id && corDoTime(t.id) === cor) coresTimes[t.id] = atual;
+      });
+      coresTimes[id] = cor;
+      atualizarTela();
+      salvarEstado();
+    }
+
+    // Bolinhas de cor que o admin toca para escolher a cor do time
+    function renderSeletorCor(id) {
+      const atual = corDoTime(id);
+      return `<div class="cores">${ORDEM_CORES.map(c =>
+        `<button class="cor-bolinha${c === atual ? ' ativa' : ''}" style="--c:${CORES[c].dot}" title="${CORES[c].nome}" aria-label="Cor ${CORES[c].nome}" onclick="definirCorTime(${id}, '${c}')"></button>`
+      ).join('')}</div>`;
+    }
+
+    function renderQuadradinho(id) {
+      return `<span class="quadradinho" style="--c:${CORES[corDoTime(id)].dot}"></span>`;
+    }
+
+    function renderPlacar(timeA, timeB) {
+      return `
+        <div class="placar">
+          <div class="placar-lado">
+            <div class="placar-time">${renderQuadradinho(timeA.id)}${CORES[corDoTime(timeA.id)].nome}</div>
+            <div class="placar-num" id="placarA">${golsA}</div>
+          </div>
+          <div class="placar-x">×</div>
+          <div class="placar-lado" style="text-align:right">
+            <div class="placar-time">${CORES[corDoTime(timeB.id)].nome}${renderQuadradinho(timeB.id)}</div>
+            <div class="placar-num" id="placarB">${golsB}</div>
+          </div>
+        </div>`;
+    }
+
+    // Cartão de um time (em quadra: i = 0 ou 1; na fila: i >= 2)
+    function renderCartaoTime(i) {
+      const t = times[i];
+      if (!t) return '';
+      const naFila = i >= 2;
+      const cor = CORES[corDoTime(t.id)];
+      const titulo = naFila ? `${i - 1}º · ${cor.nome}` : cor.nome;
+      return `
+        <div class="time${naFila ? ' fila-time' : ''}" data-chave="t:${t.id}" style="--c:${cor.dot}">
+          <div class="time-topo">
+            <span class="time-nome">${titulo}<small>${t.jogadores.length}/4</small></span>
+            ${naFila ? '' : renderBadgePartidas(t.partidasSeguidas || 0)}
+          </div>
+          ${renderSeletorCor(t.id)}
+          ${renderListaJogadores(i)}
+        </div>`;
+    }
+
+    // ----- PLACAR DE GOLS (7 min OU 2 gols) -----
+    const GOLS_PARA_VENCER = 2;
+
+    // Gol marcado no jogador (só quem está em quadra: times[0] ou times[1]).
+    // Para corrigir um gol errado, use o Desfazer.
+    function marcarGolJogador(indexTime, indexJogador) {
+      if (times.length < 2 || (indexTime !== 0 && indexTime !== 1)) return;
+      const nome = times[indexTime].jogadores[indexJogador];
+      if (!nome) return;
+      snapshotEstado();
+      if (indexTime === 0) golsA++; else golsB++;
+      golsJogadores[nome] = (golsJogadores[nome] || 0) + 1;
+      golsPartida[nome] = (golsPartida[nome] || 0) + 1;
+
+      const evGol = { tipo: 'gol', titulo: 'GOL!', sub: `${nome} · ${nomeTime(times[indexTime].id)} · ${golsA} × ${golsB}`, cor: config.cor || '#c6ff00' };
+
+      // 2 gols encerra a partida automaticamente (nos dois modos: 7 min ou 10 min)
+      if (golsA >= GOLS_PARA_VENCER || golsB >= GOLS_PARA_VENCER) {
+        fimDeJogo(golsA >= GOLS_PARA_VENCER ? 0 : 1, [evGol]);
+      } else {
+        registrarEventos([evGol]);
+        atualizarTela();
+        salvarEstado();
+      }
+    }
+
+    // Chaves de um mapa { chave: número } com valor > 0, do maior para o menor (empate: alfabética)
+    function ordenarPorValor(mapa) {
+      return Object.keys(mapa || {})
+        .filter(k => mapa[k] > 0)
+        .sort((a, b) => (mapa[b] - mapa[a]) || String(a).localeCompare(String(b)));
+    }
+
+    // ----- LOTAÇÃO (20 atletas / 5 times) -----
+    function totalAtletas() {
+      return times.reduce((soma, t) => soma + t.jogadores.length, 0);
+    }
+
+    function atualizarAvisoLotacao() {
+      const b = document.getElementById('bannerLotacao');
+      if (!b) return;
+      const total = totalAtletas();
+      b.classList.toggle('visivel', total >= 20);
+      if (total >= 20) {
+        document.getElementById('bannerLotacaoTexto').innerText = `${total} atletas / ${times.length} times — limite de 20 atingido.`;
+      }
+    }
+
+    // ===== MOTION FUNCIONAL =====
+    // A tela é redesenhada inteira a cada ação, então só animamos o que MUDOU desde a última vez.
+    let chavesVistas = null;        // data-chave desenhadas na última vez (null = primeira renderização)
+    let quadraAnterior = null;      // ids dos 2 times que estavam em quadra
+    let placarAnterior = null;      // { ids: 'a-b', a, b }
+    let golsPartidaAnterior = null; // cópia de golsPartida
+
+    // Na primeira renderização só os times entram; depois, só o que não existia antes
+    function chavesNovas(anteriores, atuais) {
+      if (anteriores === null) return atuais.filter(c => c.startsWith('t:'));
+      return atuais.filter(c => !anteriores.has(c));
+    }
+
+    function reiniciarAnimacao(el, classe) {
+      el.classList.remove(classe);
+      void el.offsetWidth;
+      el.classList.add(classe);
+    }
+
+    function animarMudancas() {
+      const raiz = document.getElementById('mainContainer');
+      if (!raiz) return;
+
+      // 1) Itens novos entram deslizando (sem animar o filho de quem já está entrando)
+      const elementos = Array.from(raiz.querySelectorAll('[data-chave]'));
+      const atuais = elementos.map(el => el.dataset.chave);
+      const novas = new Set(chavesNovas(chavesVistas, atuais));
+      let atraso = 0;
+      elementos.forEach(el => {
+        if (!novas.has(el.dataset.chave)) return;
+        if (el.parentElement && el.parentElement.closest('.entrar')) return;
+        el.style.animationDelay = `${Math.min(atraso, 400)}ms`;
+        el.classList.add('entrar');
+        atraso += 40;
+      });
+      chavesVistas = new Set(atuais);
+
+      // 2) Time que acabou de entrar em quadra: brilho na faixa lateral
+      const quadraAgora = times.slice(0, 2).map(t => t.id);
+      if (quadraAnterior !== null) {
+        quadraAgora.forEach(id => {
+          if (quadraAnterior.includes(id)) return;
+          const card = raiz.querySelector(`#timesJogando [data-chave="t:${id}"]`);
+          if (card) card.classList.add('entrar', 'destaque');
+        });
+      }
+      quadraAnterior = quadraAgora;
+
+      // 3) Placar: o número que subiu rola de baixo pra cima
+      if (times.length >= 2) {
+        const ids = `${times[0].id}-${times[1].id}`;
+        if (placarAnterior && placarAnterior.ids === ids) {
+          const a = document.getElementById('placarA'), b = document.getElementById('placarB');
+          if (a && golsA > placarAnterior.a) reiniciarAnimacao(a, 'rolar');
+          if (b && golsB > placarAnterior.b) reiniciarAnimacao(b, 'rolar');
+        }
+        placarAnterior = { ids, a: golsA, b: golsB };
+      }
+
+      // 4) Selo de gol do jogador: "pop" quando o número sobe
+      if (golsPartidaAnterior !== null) {
+        raiz.querySelectorAll('.jogador').forEach(li => {
+          const nome = (li.dataset.chave || '').slice(2);
+          const selo = li.querySelector('.selo-gol');
+          if (selo && (golsPartida[nome] || 0) > (golsPartidaAnterior[nome] || 0)) selo.classList.add('pop');
+        });
+      }
+      golsPartidaAnterior = { ...golsPartida };
+    }
+
+    function atualizarTela() {
+      recomporTimes();
+      const areaJogo = document.getElementById('timesJogando');
+      const botoesJogo = document.getElementById('botoesVitoria');
+      const rotuloEncerrar = document.getElementById('rotuloEncerrar');
+      let temTimeNo3Jogo = false;
+
+      if (times.length >= 2) {
+        const timeA = times[0]; const timeB = times[1];
+        if (timeA.partidasSeguidas === 2 || timeB.partidasSeguidas === 2) temTimeNo3Jogo = true;
+        const nomeA = CORES[corDoTime(timeA.id)].nome, nomeB = CORES[corDoTime(timeB.id)].nome;
+
+        areaJogo.innerHTML = renderPlacar(timeA, timeB) + renderCartaoTime(0) + renderCartaoTime(1);
+        rotuloEncerrar.style.display = '';
+        rotuloEncerrar.innerText = `Encerrar no tempo (${modoJogo === '10min' ? '10 min' : '7 min'})`;
+        botoesJogo.innerHTML = `
+          <button onclick="fimDeJogo(0)">${renderQuadradinho(timeA.id)}${nomeA} venceu</button>
+          <button onclick="empate()">Empate</button>
+          <button onclick="fimDeJogo(1)">${renderQuadradinho(timeB.id)}${nomeB} venceu</button>
+        `;
+        const tc = document.getElementById('tcPlacar');
+        if (tc) tc.innerText = `${nomeA} ${golsA} × ${golsB} ${nomeB}`;
+      } else if (times.length === 1) {
+        areaJogo.innerHTML = renderCartaoTime(0) + '<p class="aguardando">Aguardando mais jogadores...</p>';
+        rotuloEncerrar.style.display = 'none';
+        botoesJogo.innerHTML = '';
+      } else {
+        areaJogo.innerHTML = '';
+        rotuloEncerrar.style.display = 'none';
+        botoesJogo.innerHTML = '';
+      }
+
+      document.getElementById('bannerAlerta3Jogo').classList.toggle('visivel', temTimeNo3Jogo);
+
+      const areaFila = document.getElementById('listaFila');
+      const naFila = Math.max(0, times.length - 2);
+      document.getElementById('filaQtd').innerText = naFila ? `${naFila} ${naFila === 1 ? 'time' : 'times'}` : '';
+      if (times.length > 2) {
+        let html = '';
+        for (let i = 2; i < times.length; i++) html += renderCartaoTime(i);
+        areaFila.innerHTML = html;
+      } else {
+        areaFila.innerHTML = '<p class="vazio">Sem times na fila.</p>';
+      }
+
+      atualizarAvisoLotacao();
+      atualizarSeletorModo();
+      animarMudancas();
+    }
+
+    function renderListaJogadores(indexTime) {
+      if (!times[indexTime]) return '';
+      const emQuadra = times.length >= 2 && indexTime < 2;
+      let html = '<ul class="jogadores">';
+      times[indexTime].jogadores.forEach((jogador, indexJogador) => {
+        const g = emQuadra ? (golsPartida[jogador] || 0) : 0;
+        html += `
+          <li class="jogador" data-chave="j:${jogador}">
+            <span class="jogador-nome">${jogador}${g > 0 ? ` <span class="selo-gol" data-gols="${g}">⚽ ${g}</span>` : ''}</span>
+            <span class="jogador-acoes">
+              ${emQuadra ? `<button class="btn-icone btn-gol-jog" onclick="marcarGolJogador(${indexTime}, ${indexJogador})" aria-label="Gol de ${jogador}">⚽</button>` : ''}
+              <button class="btn-icone" onclick="editarJogador(${indexTime}, ${indexJogador})" aria-label="Editar ${jogador}">${icone('pencil', 16)}</button>
+              <button class="btn-icone btn-sair" onclick="removerJogador(${indexTime}, ${indexJogador})" aria-label="${jogador} foi embora">${icone('x', 16)}</button>
+            </span>
+          </li>`;
+      });
+      return html + '</ul>';
+    }
+
+    function removerJogador(indexTime, indexJogador) {
+      const nome = times[indexTime].jogadores[indexJogador];
+      if (confirm(`${nome} foi embora?`)) {
+        snapshotEstado();
+        times[indexTime].jogadores.splice(indexJogador, 1);
+        // Mantém o jogador na lista de Pagantes mesmo saindo do jogo/fila
+        // (ele continua devendo/pago até você resolver ou iniciar nova pelada)
+
+        if (times[indexTime].jogadores.length === 0) { times.splice(indexTime, 1); }
+        atualizarTela();
+        salvarEstado();
+      }
+    }
+
+    // Renomeia um jogador já em jogo/fila e leva junto as estatísticas e o pagamento dele
+    function editarJogador(indexTime, indexJogador) {
+      const antigo = times[indexTime].jogadores[indexJogador];
+      const digitado = prompt('Novo nome do jogador:', antigo);
+      if (digitado === null) return; // cancelou
+      const novo = limparNome(digitado);
+      if (!novo) return alert('Digite um nome válido!');
+      if (novo === antigo) return;
+
+      const jaEmJogo = times.some(t => t.jogadores.includes(novo));
+      if (jaEmJogo) return alert(`Já existe um jogador chamado ${novo} nos times.`);
+
+      snapshotEstado();
+      times[indexTime].jogadores[indexJogador] = novo;
+
+      // Vitórias/derrotas/gols: soma no nome novo e apaga o antigo
+      [vitoriasJogadores, derrotasJogadores, golsJogadores, golsPartida].forEach(mapa => {
+        if (mapa[antigo] !== undefined) {
+          mapa[novo] = (mapa[novo] || 0) + mapa[antigo];
+          delete mapa[antigo];
+        }
+      });
+
+      // Pagamento: mantém o status do antigo (mensalista no nome novo = pago)
+      if (pagamentos[antigo] !== undefined) {
+        if (pagamentos[novo] !== 'pago') pagamentos[novo] = pagamentos[antigo];
+        delete pagamentos[antigo];
+      }
+      if (ehMensalista(novo)) pagamentos[novo] = 'pago';
+      registrarPagante(novo);
+
+      // Nível: se o nome novo ainda não tem estrelas, herda as do antigo
+      if (estrelas[antigo] !== undefined && estrelas[novo] === undefined) {
+        estrelas[novo] = estrelas[antigo];
+      }
+
+      atualizarTela();
+      atualizarListaPagantesUI();
+      salvarEstado();
+    }
+
+    function recomporTimes() {
+      for (let i = 0; i < times.length; i++) {
+        while (times[i].jogadores.length < 4) {
+          let jogadorPuxado = null;
+          for (let j = i + 1; j < times.length; j++) {
+            if (times[j].jogadores.length > 0) {
+              jogadorPuxado = times[j].jogadores.shift();
+              if (times[j].jogadores.length === 0) times.splice(j, 1);
+              break;
+            }
+          }
+          if (jogadorPuxado) { times[i].jogadores.push(jogadorPuxado); } else { break; }
+        }
+      }
+    }
+
+    // eventosAntes: comemorações que vêm antes do "VENCEU" (ex.: o gol que decidiu a partida)
+    function fimDeJogo(indexVencedor, eventosAntes = []) {
+      if (times.length < 2) return;
+      snapshotEstado();
+
+      let indexPerdedor = indexVencedor === 0 ? 1 : 0;
+      let vencedor = times[indexVencedor];
+      let perdedor = times[indexPerdedor];
+      const golsVenc = indexVencedor === 0 ? golsA : golsB;
+      const golsPerd = indexVencedor === 0 ? golsB : golsA;
+
+      vitoriasTimes[vencedor.id] = (vitoriasTimes[vencedor.id] || 0) + 1;
+      vencedor.jogadores.forEach(jogador => {
+        vitoriasJogadores[jogador] = (vitoriasJogadores[jogador] || 0) + 1;
+      });
+
+      // Gols totais por time (placar final desta partida)
+      const idA = times[0].id, idB = times[1].id;
+      golsTime[idA] = (golsTime[idA] || 0) + golsA;
+      golsTime[idB] = (golsTime[idB] || 0) + golsB;
+
+      // Derrotas do time perdedor e de cada jogador dele
+      derrotasTimes[perdedor.id] = (derrotasTimes[perdedor.id] || 0) + 1;
+      perdedor.jogadores.forEach(jogador => {
+        derrotasJogadores[jogador] = (derrotasJogadores[jogador] || 0) + 1;
+      });
+
+      vencedor.partidasSeguidas = (vencedor.partidasSeguidas || 0) + 1;
+      perdedor.partidasSeguidas = 0;
+
+      const corVenc = CORES[corDoTime(vencedor.id)];
+      const evVitoria = {
+        tipo: 'vitoria',
+        titulo: `${corVenc.nome.toUpperCase()} VENCEU`,
+        sub: `${nomeTime(vencedor.id)} · ${golsVenc} × ${golsPerd}`,
+        cor: corVenc.dot
+      };
+
+      if (vencedor.partidasSeguidas >= 3) {
+        evVitoria.sub = '3 vitórias seguidas · entram 2 times novos';
+        vencedor.partidasSeguidas = 0;
+
+        let tA = times.shift();
+        let tB = times.shift();
+
+        times.push(tA);
+        times.push(tB);
+      } else {
+        let teamPerdedor = times.splice(indexPerdedor, 1)[0];
+        times.push(teamPerdedor);
+      }
+
+      golsA = 0; golsB = 0; golsPartida = {}; // zera o placar para a próxima partida
+      registrarEventos([...eventosAntes, evVitoria]);
+      resetTimer();
+      atualizarTela();
+      salvarEstado();
+    }
+
+    function empate() {
+      if (times.length < 2) return;
+      // Pergunta ao admin quem vai na frente (o par ou ímpar é decidido na quadra)
+      const timeA = times[0], timeB = times[1];
+      const cont = document.getElementById('empateBotoes');
+      if (cont) {
+        cont.innerHTML =
+          `<button class="btn-bloco" onclick="resolverEmpate(0)">${renderQuadradinho(timeA.id)}${nomeTime(timeA.id)} joga primeiro</button>` +
+          `<button class="btn-bloco" onclick="resolverEmpate(1)">${renderQuadradinho(timeB.id)}${nomeTime(timeB.id)} joga primeiro</button>` +
+          `<button class="btn-bloco" style="background:transparent; color:var(--mu);" onclick="fecharEmpateModal()">Cancelar</button>`;
+      }
+      document.getElementById('empateModal').classList.add('aberto');
+    }
+
+    function fecharEmpateModal() {
+      document.getElementById('empateModal').classList.remove('aberto');
+    }
+
+    // frenteIndex: 0 = time da esquerda joga primeiro | 1 = time da direita joga primeiro
+    function resolverEmpate(frenteIndex) {
+      fecharEmpateModal();
+      if (times.length < 2) return;
+      snapshotEstado();
+
+      // Gols totais por time (placar final desta partida)
+      const idA = times[0].id, idB = times[1].id;
+      golsTime[idA] = (golsTime[idA] || 0) + golsA;
+      golsTime[idB] = (golsTime[idB] || 0) + golsB;
+      const evEmpate = { tipo: 'empate', titulo: 'EMPATE', sub: `${nomeTime(idA)} ${golsA} × ${golsB} ${nomeTime(idB)}`, cor: '#f5f5f5' };
+
+      // Empate: os dois times saem do campo (a sequência de vitórias seguidas zera).
+      let tA = times.shift();
+      let tB = times.shift();
+      tA.partidasSeguidas = 0;
+      tB.partidasSeguidas = 0;
+
+      // Ordem na fila escolhida pelo admin: quem vai na frente volta a jogar primeiro.
+      const frente = (frenteIndex === 1) ? tB : tA;
+      const atras  = (frenteIndex === 1) ? tA : tB;
+      times.push(frente);
+      times.push(atras);
+
+      golsA = 0; golsB = 0; golsPartida = {}; // zera o placar para a próxima partida
+      registrarEventos([evEmpate]);
+      resetTimer();
+      atualizarTela();
+      salvarEstado();
+    }
+
+    // Carrega os dados deste aparelho assim que a página abre
+    document.addEventListener('DOMContentLoaded', () => { preencherIcones(); iniciarNuvem(); });
+    // Recalibra ao voltar para o app (o relógio do aparelho pode ter sido ajustado)
+
+    // Permite instalar como app (o service worker não guarda cache)
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>

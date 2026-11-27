@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerador de códigos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #000; color: #f5f5f5; padding: 24px 16px; max-width: 460px; margin: 0 auto; }
+    button { font: inherit; font-weight: 700; background: #c6ff00; color: #000; border: 0; border-radius: 999px; padding: 12px 20px; cursor: pointer; }
+    .codigo { font: 700 1.4rem monospace; background: #161616; border: 1px solid #2e2e2e; border-radius: 14px; padding: 14px; margin: 16px 0; text-align: center; letter-spacing: .08em; }
+    p { color: #8a8a8a; }
+  </style>
+</head>
+<body>
+  <h2>Gerador de códigos de ativação</h2>
+  <p>Arquivo só seu: abra direto no computador (não vai para o site). Cada código ativa o app em um celular.</p>
+  <button onclick="gerar()">Gerar novo código</button>
+  <div class="codigo" id="codigo">—</div>
+  <button onclick="copiar()">Copiar</button>
+
+  <script>
+    // Precisa ser IGUAL ao SEGREDO_ATIVACAO do index.html
+    const SEGREDO_ATIVACAO = 'dktoxb9n38vzirhm4cf7';
+    function assinaturaCodigo(parte) {
+      let h = 2166136261;
+      const s = parte + '|' + SEGREDO_ATIVACAO;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      return h.toString(36).toUpperCase().padStart(4, '0').slice(-4);
+    }
+    function gerar() {
+      const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let parte = '';
+      const r = crypto.getRandomValues(new Uint32Array(4));
+      for (let i = 0; i < 4; i++) parte += letras[r[i] % letras.length];
+      document.getElementById('codigo').textContent = `PELADA-${parte}-${assinaturaCodigo(parte)}`;
+    }
+    function copiar() {
+      const t = document.getElementById('codigo').textContent;
+      if (t !== '—') navigator.clipboard.writeText(t).then(() => alert('Copiado: ' + t));
+    }
+  </script>
+</body>
+</html>
