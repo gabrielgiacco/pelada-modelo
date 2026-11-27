@@ -552,7 +552,7 @@
       <div id="sugestoesJogador" class="sugestoes"></div>
       <div id="selecionadosJogador" class="chips" style="margin-bottom:12px;"></div>
       <textarea id="inputNomes" placeholder="JOÃO&#10;PEDRO&#10;LUCAS..."></textarea>
-      <button class="btn-primario btn-bloco" onclick="gerarSorteio()"><span data-icone="shuffle" data-tam="16"></span>Sortear times (4 por time)</button>
+      <button class="btn-primario btn-bloco" onclick="gerarSorteio()"><span data-icone="shuffle" data-tam="16"></span><span id="btnSortearTexto">Sortear times</span></button>
     </section>
 
     <!-- Avisos -->
@@ -628,7 +628,7 @@
     let golsB = 0;
 
     // Mensalistas: entram automaticamente como "pago". Editável na aba Pagantes.
-    let mensalistas = ['BREW', 'CARLOS', 'DUDU'];
+    let mensalistas = [];
 
     // Estatísticas acumuladas na pelada
     let golsTime = {};            // gols totais por id de time
@@ -688,8 +688,12 @@
       ativado: false, configurado: false,
       nome: 'Meu Futebol', subtitulo: 'Pelada',
       pixTipo: 'telefone', pixChave: '', pixNome: '', pixBanco: '', pixCidade: '', valor: '',
-      cor: '#c6ff00'
+      cor: '#c6ff00',
+      porTime: '5',   // jogadores por time (futsal 4x4/5x5, society 5x5/6x6...)
+      maxTimes: '5'   // limite de times da pelada ('0' = sem limite)
     };
+    function porTime() { return Math.max(2, parseInt(config.porTime, 10) || 5); }
+    function limiteAtletas() { const m = parseInt(config.maxTimes, 10) || 0; return m > 0 ? m * porTime() : Infinity; }
     let config = Object.assign({}, CONFIG_PADRAO);
     try { config = Object.assign({}, CONFIG_PADRAO, JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}); } catch (e) {}
 
@@ -720,7 +724,10 @@
       raiz.setProperty('--ac', cor);
       raiz.setProperty('--ac-suave', `rgba(${r},${g},${b},.12)`);
       raiz.setProperty('--ac-borda', `rgba(${r},${g},${b},.3)`);
+      const btnSortear = document.getElementById('btnSortearTexto');
+      if (btnSortear) btnSortear.textContent = `Sortear times (${porTime()} por time)`;
       renderPix();
+      if (typeof atualizarTela === 'function' && times.length) atualizarTela();
     }
 
     // ----- Pix: QR Code e "copia e cola" gerados a partir da chave -----
@@ -798,6 +805,12 @@
         <div class="cfg-campo"><span>Cor do app</span><div class="cfg-cores" id="${p}cores">
           ${CORES_TEMA.map(c => `<button type="button" class="cfg-cor${c === config.cor ? ' ativa' : ''}" style="background:${c}" data-cor="${c}" onclick="escolherCor('${idAlvo}', this)"></button>`).join('')}
         </div></div>
+        <label class="cfg-campo"><span>Jogadores por time</span><select id="${p}porTime">
+          ${[3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => `<option value="${n}"${String(n) === String(config.porTime) ? ' selected' : ''}>${n} por time (${n}x${n})</option>`).join('')}
+        </select></label>
+        <label class="cfg-campo"><span>Limite de times na pelada</span><select id="${p}maxTimes">
+          ${[0, 2, 3, 4, 5, 6, 7, 8, 10].map(n => `<option value="${n}"${String(n) === String(config.maxTimes) ? ' selected' : ''}>${n ? n + ' times' : 'Sem limite'}</option>`).join('')}
+        </select></label>
         <label class="cfg-campo"><span>Tipo da chave Pix</span><select id="${p}pixTipo">
           ${['telefone', 'cpf', 'email', 'aleatoria'].map(t => `<option value="${t}"${t === config.pixTipo ? ' selected' : ''}>${{ telefone: 'Telefone', cpf: 'CPF / CNPJ', email: 'E-mail', aleatoria: 'Chave aleatória' }[t]}</option>`).join('')}
         </select></label>
@@ -814,7 +827,7 @@
     function lerConfigForm(idAlvo) {
       const p = idAlvo + '_';
       const val = k => { const e = document.getElementById(p + k); return e ? e.value.trim() : ''; };
-      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor'].forEach(k => { config[k] = val(k); });
+      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor', 'porTime', 'maxTimes'].forEach(k => { config[k] = val(k); });
       const cor = document.querySelector(`#${idAlvo}_cores .cfg-cor.ativa`);
       if (cor) config.cor = cor.dataset.cor;
     }
@@ -1963,16 +1976,16 @@
     // Monta times EQUILIBRADOS pelas estrelas:
     // - espalha os craques (5⭐ evitam cair no mesmo time);
     // - sempre coloca o próximo mais forte no time mais fraco (nivela: junta fracos com fortes).
-    // Mantém times de 4 (o último pode ser menor), pra não brigar com o recomporTimes.
+    // Mantém times do tamanho configurado (o último pode ser menor), pra não brigar com o recomporTimes.
     function montarTimesEquilibrados(nomes) {
-      const N = nomes.length;
-      const T = Math.max(1, Math.ceil(N / 4));
-      const rem = N - 4 * (T - 1); // tamanho do último time (1..4)
+      const N = nomes.length, P = porTime();
+      const T = Math.max(1, Math.ceil(N / P));
+      const rem = N - P * (T - 1); // tamanho do último time (1..P)
       const lista = nomes.map(n => ({ nome: n, e: estrelasDe(n) }));
       lista.sort((a, b) => (b.e - a.e) || (Math.random() - 0.5));
 
       const teams = Array.from({ length: T }, (_, i) => ({
-        jogadores: [], soma: 0, tem5: false, cap: (i < T - 1 ? 4 : rem)
+        jogadores: [], soma: 0, tem5: false, cap: (i < T - 1 ? P : rem)
       }));
 
       lista.forEach(p => {
@@ -2198,7 +2211,7 @@
     }
 
     function iniciarSorteio(nomes) {
-      if (nomes.length < 4) return alert("Cadastre pelo menos 4 jogadores para formar 1 time!");
+      if (nomes.length < porTime()) return alert(`Cadastre pelo menos ${porTime()} jogadores para formar 1 time!`);
       selecionadosSorteio = []; renderSelecionados();
 
       snapshotEstado();
@@ -2213,8 +2226,8 @@
       golsJogadores = {}; golsPartida = {};
       coresTimes = {};
 
-      // Padrão automático: até 12 jogadores = 10 min + 2 gols; acima = 7 min + 2 gols
-      modoJogo = (nomes.length <= 12) ? '10min' : '7e2';
+      // Padrão automático: até 3 times = 10 min + 2 gols; acima = 7 min + 2 gols
+      modoJogo = (nomes.length <= porTime() * 3) ? '10min' : '7e2';
 
       nomes.forEach((nome) => {
         registrarPagante(nome);
@@ -2261,7 +2274,7 @@
         contadorTimes++;
       } else {
         let ultimoTime = times[times.length - 1];
-        if (ultimoTime.jogadores.length < 4) {
+        if (ultimoTime.jogadores.length < porTime()) {
           ultimoTime.jogadores.push(nome);
         } else {
           times.push({ id: contadorTimes, jogadores: [nome], partidasSeguidas: 0 });
@@ -2273,8 +2286,9 @@
       salvarEstado();
 
       const tot = totalAtletas();
-      if (tot === 20) alert('✅ 20 atletas cadastrados — 5 times completos!');
-      else if (tot > 20) alert('🚨 Atenção: já passou de 20 atletas (limite da pelada).');
+      const lim = limiteAtletas();
+      if (tot === lim) alert(`✅ ${lim} atletas cadastrados — ${config.maxTimes} times completos!`);
+      else if (tot > lim) alert(`🚨 Atenção: já passou de ${lim} atletas (limite da pelada).`);
     }
 
     function renderBadgePartidas(qtd) {
@@ -2354,7 +2368,7 @@
       return `
         <div class="time${naFila ? ' fila-time' : ''}" data-chave="t:${t.id}" style="--c:${cor.dot}">
           <div class="time-topo">
-            <span class="time-nome">${titulo}<small>${t.jogadores.length}/4</small></span>
+            <span class="time-nome">${titulo}<small>${t.jogadores.length}/${porTime()}</small></span>
             ${naFila ? '' : renderBadgePartidas(t.partidasSeguidas || 0)}
           </div>
           ${renderSeletorCor(t.id)}
@@ -2403,10 +2417,10 @@
     function atualizarAvisoLotacao() {
       const b = document.getElementById('bannerLotacao');
       if (!b) return;
-      const total = totalAtletas();
-      b.classList.toggle('visivel', total >= 20);
-      if (total >= 20) {
-        document.getElementById('bannerLotacaoTexto').innerText = `${total} atletas / ${times.length} times — limite de 20 atingido.`;
+      const total = totalAtletas(), lim = limiteAtletas();
+      b.classList.toggle('visivel', total >= lim);
+      if (total >= lim) {
+        document.getElementById('bannerLotacaoTexto').innerText = `${total} atletas / ${times.length} times — limite de ${lim} atingido.`;
       }
     }
 
@@ -2606,7 +2620,7 @@
 
     function recomporTimes() {
       for (let i = 0; i < times.length; i++) {
-        while (times[i].jogadores.length < 4) {
+        while (times[i].jogadores.length < porTime()) {
           let jogadorPuxado = null;
           for (let j = i + 1; j < times.length; j++) {
             if (times[j].jogadores.length > 0) {
