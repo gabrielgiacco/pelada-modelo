@@ -665,10 +665,11 @@
 
     // Modo do jogo: '7e2' = 7 min OU 2 gols | '10min' = 10 min OU 2 gols
     // (o nome interno '10min' foi mantido para não quebrar peladas já salvas)
-    let modoJogo = '7e2';
-    function duracaoJogoSeg() { return modoJogo === '10min' ? 600 : 420; }
+    let modoJogo = '7e2'; // (modelo: não usado — minutos e gols vêm da Config)
+    function duracaoJogoSeg() { return Math.max(1, parseInt(config.minutos, 10) || 7) * 60; }
+    function golsParaVencer() { const g = parseInt(config.gols, 10); return g > 0 ? g : Infinity; } // 0 = só tempo
 
-    let tempoRestanteSeg = duracaoJogoSeg();
+    let tempoRestanteSeg = 420;
     let tempoFinalTimestamp = null;
     let timerInterval = null;
     let rodando = false;
@@ -851,6 +852,8 @@
       pixTipo: 'telefone', pixChave: '', pixNome: '', pixBanco: '', pixCidade: '', valor: '',
       cor: '#c6ff00',
       porTime: '5',   // jogadores por time (futsal 4x4/5x5, society 5x5/6x6...)
+      minutos: '7',   // duração de cada partida
+      gols: '2',      // gols que encerram a partida ('0' = sem limite, só o tempo)
       maxTimes: '5'   // limite de times da pelada ('0' = sem limite)
     };
     function porTime() { return Math.max(2, parseInt(config.porTime, 10) || 5); }
@@ -973,6 +976,12 @@
         <label class="cfg-campo"><span>Jogadores por time</span><select id="${p}porTime">
           ${[3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => `<option value="${n}"${String(n) === String(config.porTime) ? ' selected' : ''}>${n} por time (${n}x${n})</option>`).join('')}
         </select></label>
+        <label class="cfg-campo"><span>Minutos por partida</span><select id="${p}minutos">
+          ${[3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30].map(n => `<option value="${n}"${String(n) === String(config.minutos) ? ' selected' : ''}>${n} minutos</option>`).join('')}
+        </select></label>
+        <label class="cfg-campo"><span>Gols para encerrar a partida</span><select id="${p}gols">
+          ${[1, 2, 3, 4, 5, 0].map(n => `<option value="${n}"${String(n) === String(config.gols) ? ' selected' : ''}>${n ? `${n} ${n === 1 ? 'gol' : 'gols'}` : 'Sem limite (só o tempo)'}</option>`).join('')}
+        </select></label>
         <label class="cfg-campo"><span>Limite de times na pelada</span><select id="${p}maxTimes">
           ${[0, 2, 3, 4, 5, 6, 7, 8, 10].map(n => `<option value="${n}"${String(n) === String(config.maxTimes) ? ' selected' : ''}>${n ? n + ' times' : 'Sem limite'}</option>`).join('')}
         </select></label>
@@ -992,16 +1001,17 @@
     function lerConfigForm(idAlvo) {
       const p = idAlvo + '_';
       const val = k => { const e = document.getElementById(p + k); return e ? e.value.trim() : ''; };
-      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor', 'porTime', 'maxTimes'].forEach(k => { config[k] = val(k); });
+      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor', 'porTime', 'maxTimes', 'minutos', 'gols'].forEach(k => { config[k] = val(k); });
       const cor = document.querySelector(`#${idAlvo}_cores .cfg-cor.ativa`);
       if (cor) config.cor = cor.dataset.cor;
     }
     function salvarConfigForm(idAlvo) {
-      const antes = porTime();
+      const antes = porTime(), minAntes = duracaoJogoSeg();
       lerConfigForm(idAlvo);
       salvarConfig();
       const refez = porTime() !== antes && times.length > 0;
       if (refez) refazerTimes();
+      else if (duracaoJogoSeg() !== minAntes && !rodando) resetTimer(); // relógio parado já assume o novo tempo
       aplicarConfig();
       alert(refez ? `✅ Configurações salvas! Times refeitos com ${porTime()} por time (dá pra voltar no Desfazer).` : '✅ Configurações salvas!');
     }
@@ -2156,17 +2166,15 @@
 
     // Desenha o seletor de modo e a legenda (reflete o modo atual)
     function atualizarSeletorModo() {
+      // Modelo: minutos e gols são escolhidos em Painel → Config
       const sel = document.getElementById('seletorModo');
-      if (sel) {
-        sel.innerHTML =
-          `<button class="${modoJogo === '7e2' ? 'ativo' : ''}" onclick="definirModoJogo('7e2')">7 min · 2 gols</button>` +
-          `<button class="${modoJogo === '10min' ? 'ativo' : ''}" onclick="definirModoJogo('10min')">10 min · 2 gols</button>`;
-      }
+      if (sel) sel.innerHTML = '';
       const leg = document.getElementById('modoLegenda');
       if (leg) {
-        leg.innerText = modoJogo === '10min'
-          ? '10 minutos ou 2 gols encerram a partida'
-          : '7 minutos ou 2 gols encerram a partida';
+        const m = duracaoJogoSeg() / 60, g = golsParaVencer();
+        leg.innerText = g === Infinity
+          ? `${m} minutos por partida (sem limite de gols)`
+          : `${m} minutos ou ${g} ${g === 1 ? 'gol' : 'gols'} encerram a partida`;
       }
     }
 
@@ -2446,8 +2454,6 @@
       golsJogadores = {}; golsPartida = {};
       coresTimes = {};
 
-      // Padrão automático: até 3 times = 10 min + 2 gols; acima = 7 min + 2 gols
-      modoJogo = (nomes.length <= porTime() * 3) ? '10min' : '7e2';
 
       nomes.forEach((nome) => {
         registrarPagante(nome);
@@ -2613,8 +2619,8 @@
       const evGol = { tipo: 'gol', titulo: 'GOL!', sub: `${nome} · ${nomeTime(times[indexTime].id)} · ${golsA} × ${golsB}`, cor: config.cor || '#c6ff00' };
 
       // 2 gols encerra a partida automaticamente (nos dois modos: 7 min ou 10 min)
-      if (golsA >= GOLS_PARA_VENCER || golsB >= GOLS_PARA_VENCER) {
-        fimDeJogo(golsA >= GOLS_PARA_VENCER ? 0 : 1, [evGol]);
+      if (golsA >= golsParaVencer() || golsB >= golsParaVencer()) {
+        fimDeJogo(golsA >= golsParaVencer() ? 0 : 1, [evGol]);
       } else {
         registrarEventos([evGol]);
         atualizarTela();
@@ -2728,7 +2734,7 @@
 
         areaJogo.innerHTML = renderPlacar(timeA, timeB) + renderCartaoTime(0) + renderCartaoTime(1);
         rotuloEncerrar.style.display = '';
-        rotuloEncerrar.innerText = `Encerrar no tempo (${modoJogo === '10min' ? '10 min' : '7 min'})`;
+        rotuloEncerrar.innerText = `Encerrar no tempo (${duracaoJogoSeg() / 60} min)`;
         botoesJogo.innerHTML = `
           <button onclick="fimDeJogo(0)">${renderQuadradinho(timeA.id)}${nomeA} venceu</button>
           <button onclick="empate()">Empate</button>
