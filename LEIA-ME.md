@@ -3,7 +3,7 @@
 App de pelada sem servidor. Cada comprador usa o mesmo link, e os dados ficam só no celular dele.
 
 ## Antes de publicar
-1. Troque o segredo `SEGREDO_ATIVACAO` no `index.html` **e** no `ferramentas/gerar-codigo.html`. Os dois precisam ser iguais.
+1. O segredo `SEGREDO_ATIVACAO` já foi gerado e está igual no `index.html` e no `ferramentas/gerar-codigo.html`. Se trocar, troque nos dois.
 2. Suba a pasta num repositório novo no GitHub e importe na Vercel (projeto novo, separado do futsalcma).
 
 ## A cada venda
