@@ -836,12 +836,14 @@
     function compartilharLink(tipo) {
       if (!acesso || !acesso.id || !acesso.chaveVer) return alert('Conecte à internet e abra o app de novo para gerar o link.');
       const chave = tipo === 'ver' ? acesso.chaveVer : acesso.chave;
-      if (tipo === 'editar' && !confirm('Quem tiver este link pode mexer em TUDO da pelada. Mande só para quem ajuda a organizar. Continuar?')) return;
+      // Sem confirm() aqui: o aviso antes fazia o celular bloquear a abertura do WhatsApp
       const link = `${location.origin}/?p=${acesso.id}&k=${chave}`;
       const msg = tipo === 'ver'
         ? `⚽ *${nomeApp()}*\n\nAcompanhe a pelada ao vivo (timer, placar e times):\n${link}`
-        : `⚽ *${nomeApp()}*\n\nLink para organizar a pelada comigo:\n${link}`;
-      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+        : `⚽ *${nomeApp()}*\n\nLink para organizar a pelada comigo (pode mexer em tudo, não repasse):\n${link}`;
+      const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
+      const janela = window.open(url, '_blank');
+      if (!janela) location.href = url; // se o navegador bloquear a nova aba, abre na mesma
     }
     // Mais recentes primeiro
     function historicoRecente(limite) {
