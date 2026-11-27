@@ -2309,13 +2309,22 @@
 
     function resolverComPergunta(nomes, depois) {
       quemResolvidos = []; quemFila = []; quemDepois = depois;
-      nomes.forEach(n => { const r = resolverNome(n); if (r) adicionarResolvido(r); else quemFila.push(n); });
+      // Modelo: não pergunta "Quem é?" — nome do cadastro escrito igual (sem ligar p/ acento) ou com
+      // JR/JUNIOR/FILHO/NETO vira o do cadastro; qualquer outro entra como foi escrito.
+      // (Não junta "JOÃO PEDRO" com "JOÃO": podem ser pessoas diferentes.) Cadastrar é opcional.
+      nomes.forEach(n => adicionarResolvido(nomeDoCadastro(n) || n));
       if (!quemFila.length) return finalizarQuem();
       renderQuem();
       document.getElementById('quemModal').classList.add('aberto');
     }
 
     function adicionarResolvido(n) { if (!quemResolvidos.includes(n)) quemResolvidos.push(n); }
+
+    function nomeDoCadastro(n) {
+      const lista = listaCadastrada(), s = semAcento(n);
+      const semSufixo = s.replace(/\s+(JR|JUNIOR|FILHO|NETO)\.?$/, '');
+      return lista.find(c => semAcento(c) === s) || lista.find(c => semAcento(c) === semSufixo) || null;
+    }
 
     // Todos os nomes desconhecidos de uma vez, cada um com uma lista para escolher
     function renderQuem() {
@@ -2417,7 +2426,7 @@
       // Nomes colados + nomes escolhidos na busca (sem repetir)
       let nomes = Array.from(new Set([...texto.split('\n').map(limparNome), ...selecionadosSorteio].filter(n => n.length > 0)));
       if (!nomes.length) return alert("Digite os nomes dos jogadores!");
-      // Confere cada nome com a lista (troca "HAMILTON JR" por HAMILTON, pergunta quem não é conhecido)
+      // Cola a lista e já sorteia (nome conhecido vira o do cadastro; nome novo entra como está)
       resolverComPergunta(nomes, iniciarSorteio);
     }
 
