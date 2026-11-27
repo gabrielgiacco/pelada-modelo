@@ -997,10 +997,30 @@
       if (cor) config.cor = cor.dataset.cor;
     }
     function salvarConfigForm(idAlvo) {
+      const antes = porTime();
       lerConfigForm(idAlvo);
       salvarConfig();
+      const refez = porTime() !== antes && times.length > 0;
+      if (refez) refazerTimes();
       aplicarConfig();
-      alert('✅ Configurações salvas!');
+      alert(refez ? `✅ Configurações salvas! Times refeitos com ${porTime()} por time (dá pra voltar no Desfazer).` : '✅ Configurações salvas!');
+    }
+
+    // Mudou o tamanho do time com a pelada já sorteada: sorteia de novo com os mesmos jogadores.
+    // Mantém gols, vitórias e pagamentos de cada jogador; zera o que é de time e a partida atual.
+    function refazerTimes() {
+      snapshotEstado();
+      const nomes = times.flatMap(t => t.jogadores);
+      times = []; contadorTimes = 1;
+      vitoriasTimes = {}; golsTime = {}; derrotasTimes = {}; coresTimes = {};
+      golsA = 0; golsB = 0; golsPartida = {};
+      montarTimesEquilibrados(nomes).forEach(jogadores => {
+        times.push({ id: contadorTimes, jogadores, partidasSeguidas: 0 });
+        vitoriasTimes[contadorTimes] = 0;
+        contadorTimes++;
+      });
+      resetTimer(); atualizarTela();
+      salvarEstado();
     }
 
     // ----- Ativação (código criado no seu painel; a licença é conferida no servidor) -----
