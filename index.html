@@ -156,7 +156,10 @@
     .sheet-fundo.aberto .sheet { transform: none; }
     .sheet-alca { position: relative; width: 40px; height: 4px; border-radius: 2px; background: var(--ln2); margin: 0 auto 12px; }
     .sheet-alca::before { content: ''; position: absolute; inset: -14px -80px; } /* área maior para pegar com o dedo */
-    .sheet-alca, .sheet-topo { touch-action: none; cursor: grab; }
+    /* Alça + topo (X) ficam sempre visíveis, mesmo rolando a lista */
+    .sheet-cabeca { position: sticky; top: -10px; z-index: 3; margin: -10px -16px 0; padding: 10px 16px 8px; background: var(--s1); touch-action: none; cursor: grab; }
+    /* Expandido: altura segue a tela (barra do navegador aparecendo/sumindo não empurra o topo para fora) */
+    .sheet.expandida { height: calc(100% - 16px); max-height: none; }
     .mes-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
     .mes-nav b { font-size: 0.95rem; text-transform: capitalize; }
     .mes-nav .btn-icone:disabled { opacity: .25; }
@@ -373,12 +376,14 @@
   <!-- Painel (gaveta que sobe de baixo): Pagantes, Relatório, Histórico, Cobrança, Pix -->
   <div class="sheet-fundo" id="menuModal" onclick="if (event.target === this) fecharMenu()">
     <div class="sheet" role="dialog" aria-label="Painel do gerenciador">
-      <div class="sheet-alca"></div>
-      <div class="sheet-topo">
-        <h2>Painel</h2>
-        <div class="sheet-acoes">
-          <button class="btn-icone grande" id="tabConfigBtn" onclick="mudarAba('config')" aria-label="Configurações"><span data-icone="settings"></span></button>
-          <button class="btn-icone grande" onclick="fecharMenu()" aria-label="Fechar"><span data-icone="x"></span></button>
+      <div class="sheet-cabeca">
+        <div class="sheet-alca"></div>
+        <div class="sheet-topo">
+          <h2>Painel</h2>
+          <div class="sheet-acoes">
+            <button class="btn-icone grande" id="tabConfigBtn" onclick="mudarAba('config')" aria-label="Configurações"><span data-icone="settings"></span></button>
+            <button class="btn-icone grande" onclick="fecharMenu()" aria-label="Fechar"><span data-icone="x"></span></button>
+          </div>
         </div>
       </div>
 
@@ -1772,10 +1777,10 @@
     // ----- Painel de arrastar: puxa pela alça/topo para cima (expande) ou para baixo (volta/fecha) -----
     let arrastoSheet = null;
     function alturaNaturalSheet(sheet) {
-      const h = sheet.style.height, m = sheet.style.maxHeight;
-      sheet.style.height = ''; sheet.style.maxHeight = '';
+      const h = sheet.style.height, m = sheet.style.maxHeight, exp = sheet.classList.contains('expandida');
+      sheet.style.height = ''; sheet.style.maxHeight = ''; sheet.classList.remove('expandida');
       const natural = sheet.getBoundingClientRect().height;
-      sheet.style.height = h; sheet.style.maxHeight = m;
+      sheet.style.height = h; sheet.style.maxHeight = m; sheet.classList.toggle('expandida', exp);
       return natural;
     }
     function encaixarSheet(sheet, expandir, natural, max) {
@@ -1784,8 +1789,9 @@
       sheet.style.maxHeight = 'none';
       sheet.style.height = (expandir ? max : natural) + 'px';
       sheet.classList.toggle('expandida', expandir);
-      if (!expandir) setTimeout(() => {
-        if (arrastoSheet || sheet.classList.contains('expandida')) return;
+      // Terminada a animação, solta a altura fixa: o CSS assume (normal = conteúdo; expandido = tela toda)
+      setTimeout(() => {
+        if (arrastoSheet || sheet.classList.contains('expandida') !== expandir) return;
         sheet.style.height = ''; sheet.style.maxHeight = ''; sheet.style.transition = '';
       }, 340);
     }
@@ -1793,11 +1799,11 @@
       const sheet = document.querySelector('#menuModal .sheet');
       if (!sheet) return;
       sheet.addEventListener('pointerdown', e => {
-        if (!e.target.closest('.sheet-alca, .sheet-topo') || e.target.closest('button')) return;
+        if (!e.target.closest('.sheet-cabeca') || e.target.closest('button')) return;
         const altura = sheet.getBoundingClientRect().height;
         arrastoSheet = {
           id: e.pointerId, y0: e.clientY, h0: altura,
-          natural: alturaNaturalSheet(sheet), max: window.innerHeight - 16,
+          natural: alturaNaturalSheet(sheet), max: sheet.parentElement.clientHeight - 16,
           ultY: e.clientY, ultT: e.timeStamp, vel: 0
         };
         sheet.style.transition = 'none';
