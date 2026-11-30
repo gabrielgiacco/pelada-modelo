@@ -249,7 +249,7 @@
     body.so-ver #mainContainer button:not(.ver-ok), body.so-ver #setup, body.so-ver #addPlayerArea,
     body.so-ver #seletorModo, body.so-ver #rotuloEncerrar, body.so-ver #botoesVitoria, body.so-ver #btnFsPause,
     body.so-ver #tabPagantesBtn, body.so-ver #tabCobrancaBtn, body.so-ver #tabJogadoresBtn,
-    body.nao-dono #tabConfigBtn { display: none !important; }
+    body.nao-dono .so-dono { display: none !important; }
     body.so-ver .marca { pointer-events: none; }
     .pix-info { text-align: left; background: var(--s2); border: 1px solid var(--ln); border-radius: var(--r-card); padding: 14px; margin-top: 12px; }
     .pix-linha + .pix-linha { margin-top: 10px; }
@@ -442,6 +442,7 @@
 
       <!-- Configurações do app (nome, Pix, cor, backup) -->
       <div class="aba-conteudo" id="abaConfigView">
+        <div class="so-dono">
         <div id="cfgForm"></div>
         <button class="btn-primario btn-bloco" style="margin-top:16px;" onclick="salvarConfigForm('cfgForm')">Salvar configurações</button>
         <div class="rotulo" style="margin-top:22px">Compartilhar <span>outros celulares ao vivo</span></div>
@@ -454,6 +455,10 @@
         <button class="btn-bloco" onclick="exportarBackup()"><span data-icone="copy" data-tam="16"></span>Baixar backup</button>
         <button class="btn-bloco" style="margin-top:8px;" onclick="document.getElementById('arquivoBackup').click()">Restaurar backup</button>
         <input type="file" id="arquivoBackup" accept=".json,application/json" hidden onchange="importarBackup(this)" />
+        </div>
+        <div class="rotulo" style="margin-top:22px">Código de ativação</div>
+        <p class="texto-mu" id="cfgCodigoTexto"></p>
+        <button class="btn-bloco" onclick="usarOutroCodigo()">Usar outro código</button>
       </div>
     </div>
   </div>
@@ -501,8 +506,10 @@
       <div id="passoCodigo">
         <div class="modal-topo"><h2>Ativar app</h2></div>
         <p class="texto-mu">Digite o código de ativação que você recebeu na compra.</p>
-        <input type="text" id="inputCodigo" placeholder="PELADA-XXXX-XXXX" autocapitalize="characters" onkeydown="if (event.key === 'Enter') ativarApp()" />
+        <input type="text" id="inputCodigo" placeholder="PELADA-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"
+          oninput="formatarCodigo(this)" onkeydown="if (event.key === 'Enter') ativarApp()" />
         <button class="btn-primario btn-bloco" style="margin-top:12px;" onclick="ativarApp()">Ativar</button>
+        <button class="btn-bloco" id="btnCancelarCodigo" style="margin-top:8px; background:transparent; color:var(--mu);" onclick="cancelarOutroCodigo()" hidden>Cancelar</button>
       </div>
       <div id="passoBloqueado" hidden>
         <div class="modal-topo"><h2>Acesso bloqueado</h2></div>
@@ -817,6 +824,7 @@
           : await sb.rpc('ler_pelada', { p_id: acesso.id, p_chave: acesso.chave });
         if (error) throw error;
         if (!r || r.status !== 'ok') return mostrarBloqueio(r && r.status);
+        statusBloqueio = null;
         if (r.chave) acesso.chave = r.chave;
         acesso.id = r.id; acesso.chaveVer = r.chave_ver; acesso.pagoAte = r.pago_ate;
         if (!dono) acesso.papel = r.papel;
@@ -850,7 +858,9 @@
         .subscribe();
     }
 
+    let statusBloqueio = null; // guardado para o "Cancelar" da troca de código voltar ao bloqueio
     function mostrarBloqueio(status) {
+      statusBloqueio = status || 'invalido';
       if (canal) { try { sb.removeChannel(canal); } catch (e) {} canal = null; }
       document.getElementById('ativacaoTela').hidden = false;
       document.getElementById('passoCodigo').hidden = true;
@@ -861,9 +871,31 @@
         status === 'bloqueado' ? 'Este acesso está bloqueado. Fale com quem te vendeu o app.' :
         'Este código ou link não é mais válido.';
     }
+    // Abre a tela do código sem apagar o acesso atual: só troca quando o código novo for válido (ver ativarApp)
     function usarOutroCodigo() {
-      acesso = null; salvarAcesso(); aplicarPapel();
+      if (typeof fecharMenu === 'function') fecharMenu();
+      document.getElementById('ativacaoTela').hidden = false;
+      document.getElementById('passoBloqueado').hidden = true;
+      document.getElementById('passoConfig').hidden = true;
+      document.getElementById('passoCodigo').hidden = false;
+      document.getElementById('btnCancelarCodigo').hidden = !acesso;
+      const inp = document.getElementById('inputCodigo');
+      inp.value = ''; inp.focus();
+    }
+    function cancelarOutroCodigo() {
+      if (statusBloqueio) return mostrarBloqueio(statusBloqueio);
       mostrarPrimeiroAcesso();
+    }
+
+    // Digita "peladaglvzeuzy" ou "glvzeuzy" → PELADA-GLVZ-EUZY (o hífen entra sozinho)
+    function formatarCodigo(inp) {
+      const bruto = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      let resto;
+      if (bruto.startsWith('PELADA')) resto = bruto.slice(6);
+      else if ('PELADA'.startsWith(bruto)) { inp.value = bruto; return; } // ainda digitando "PEL..."
+      else resto = bruto;
+      resto = resto.slice(0, 8);
+      inp.value = resto ? 'PELADA-' + resto.slice(0, 4) + (resto.length > 4 ? '-' + resto.slice(4) : '') : 'PELADA';
     }
 
     // Links para mandar no grupo
@@ -1121,6 +1153,7 @@
     function mostrarPrimeiroAcesso() {
       const tela = document.getElementById('ativacaoTela');
       document.getElementById('passoBloqueado').hidden = true;
+      document.getElementById('btnCancelarCodigo').hidden = true;
       const temAcesso = !!(acesso && (acesso.codigo || acesso.id));
       const precisaConfig = ehDono() && !config.configurado;
       if (temAcesso && !precisaConfig) { tela.hidden = true; return; }
@@ -1142,6 +1175,15 @@
           return alert(r && r.status === 'vencido' ? 'Este código está vencido. Fale com quem te vendeu o app.' :
             r && r.status === 'bloqueado' ? 'Este código está bloqueado. Fale com quem te vendeu o app.' :
             'Código inválido. Confira e tente de novo.');
+        }
+        // Este aparelho estava em outra pelada (outro código ou link de outra pessoa): limpa os dados
+        // dela antes de entrar, senão a pelada nova começaria com os times/config da antiga.
+        // (A antiga continua salva no servidor.)
+        if (acesso && acesso.codigo !== codigo) {
+          [STORAGE_KEY, HISTORICO_KEY, CONFIG_KEY].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+          acesso = { codigo, papel: 'dono' }; salvarAcesso();
+          location.reload();
+          return;
         }
         acesso = { codigo, papel: 'dono' }; salvarAcesso();
         await sincronizarComServidor(true);
@@ -1711,6 +1753,10 @@
         renderConfigForm('cfgForm');
         const a = document.getElementById('cfgAssinatura');
         if (a) a.textContent = acesso && acesso.pagoAte ? `Assinatura válida até ${acesso.pagoAte.split('-').reverse().join('/')}.` : '';
+        const t = document.getElementById('cfgCodigoTexto');
+        if (t) t.textContent = ehDono()
+          ? `Este aparelho usa o código ${acesso.codigo}. Para abrir outra pelada, use outro código. Esta continua salva.`
+          : `Você está na pelada${config.nome ? ' "' + config.nome + '"' : ''} pelo link de ${acesso && acesso.papel === 'ver' ? 'acompanhar' : 'organizar'}. Tem o seu próprio app? Entre com o seu código.`;
       } }
     };
 
