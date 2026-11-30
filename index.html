@@ -199,7 +199,14 @@
     .chip button { width: 22px; height: 22px; padding: 0; border: none; background: transparent; color: var(--dg); }
     .sugestoes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
     .chip-sugestao { padding: 7px 12px; font-size: 0.78rem; background: var(--s2); }
-    #buscaJogador { margin-bottom: 2px; }
+    .marcar-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 2px 6px; font-size: 0.78rem; color: var(--mu); }
+    .marcar-topo b { color: var(--ac); }
+    .link-acao { background: none; border: none; padding: 4px 2px; font-size: 0.78rem; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
+    .lista-marcar { max-height: 46vh; overflow-y: auto; margin-bottom: 12px; border: 1px solid var(--ln); border-radius: 16px; padding: 0 12px; background: var(--s2); }
+    .marcar-linha { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--ln); font-size: 0.9rem; cursor: pointer; user-select: none; -webkit-user-select: none; }
+    .marcar-linha:last-child { border-bottom: none; }
+    .marcar-linha input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--ac); color-scheme: dark; }
+    .marcar-linha.marcado { color: var(--ac); font-weight: 700; }
     .quem-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ln); }
     .quem-nome { flex: 0 0 38%; font-weight: 700; font-size: 0.85rem; overflow-wrap: anywhere; }
     .quem-linha select { flex: 1; min-width: 0; font-family: inherit; font-size: 16px; color: var(--tx); background: var(--s2); border: 1px solid var(--ln); border-radius: 12px; padding: 10px; }
@@ -569,12 +576,22 @@
     <!-- Cadastro inicial -->
     <section class="card" id="setup">
       <h2 class="card-titulo">Cadastrar jogadores</h2>
-      <p class="texto-mu">Busque na lista (toque no nome) ou cole os nomes, um por linha.</p>
-      <input type="text" id="buscaJogador" placeholder="Buscar jogador (ex.: sa)..." autocomplete="off"
-        oninput="buscarJogador()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); adicionarDaBusca(); }" />
-      <div id="sugestoesJogador" class="sugestoes"></div>
-      <div id="selecionadosJogador" class="chips" style="margin-bottom:12px;"></div>
-      <textarea id="inputNomes" placeholder="JOÃO&#10;PEDRO&#10;LUCAS..."></textarea>
+      <p class="texto-mu">Marque quem vai jogar entre os cadastrados e/ou cole os nomes, um por linha.</p>
+      <div class="segmentado" style="margin:0 0 12px;">
+        <button id="abaSetupCadastrados" onclick="mudarAbaSetup('cadastrados')">Cadastrados</button>
+        <button id="abaSetupColar" onclick="mudarAbaSetup('colar')">Colar lista</button>
+      </div>
+      <div id="setupCadastrados">
+        <input type="text" id="buscaJogador" placeholder="Filtrar (ex.: sa)..." autocomplete="off" oninput="renderMarcarCadastrados()" />
+        <div class="marcar-topo">
+          <b id="marcadosQtd">0 marcados</b>
+          <span><button class="link-acao" onclick="marcarTodosCadastrados(true)">Marcar todos</button> · <button class="link-acao" onclick="marcarTodosCadastrados(false)">Limpar</button></span>
+        </div>
+        <div id="listaMarcar" class="lista-marcar"></div>
+      </div>
+      <div id="setupColar" style="display:none;">
+        <textarea id="inputNomes" placeholder="JOÃO&#10;PEDRO&#10;LUCAS..." oninput="atualizarBotaoSortear()"></textarea>
+      </div>
       <button class="btn-primario btn-bloco" onclick="gerarSorteio()"><span data-icone="shuffle" data-tam="16"></span><span id="btnSortearTexto">Sortear times</span></button>
     </section>
 
@@ -932,8 +949,7 @@
       raiz.setProperty('--ac', cor);
       raiz.setProperty('--ac-suave', `rgba(${r},${g},${b},.12)`);
       raiz.setProperty('--ac-borda', `rgba(${r},${g},${b},.3)`);
-      const btnSortear = document.getElementById('btnSortearTexto');
-      if (btnSortear) btnSortear.textContent = `Sortear times (${porTime()} por time)`;
+      atualizarBotaoSortear();
       renderPix();
       if (typeof atualizarTela === 'function' && times.length) atualizarTela();
     }
@@ -1472,8 +1488,8 @@
         golsTime = {}; derrotasTimes = {}; derrotasJogadores = {}; coresTimes = {}; golsJogadores = {}; golsPartida = {};
         golsA = 0; golsB = 0; // mantém a lista de mensalistas configurada
         const input = document.getElementById('inputNomes'); if (input) input.value = '';
-        selecionadosSorteio = []; renderSelecionados();
-        aplicarEstado(coletarEstado());
+        selecionadosSorteio = [];
+        aplicarEstado(coletarEstado()); // aplicarEstado → atualizarCadastroUI redesenha a lista de marcar
         salvarEstado();
       } finally {
         iniciandoNovaPelada = false;
@@ -2313,6 +2329,7 @@
 
     // ----- Aba Jogadores: cadastrar, editar, remover -----
     function atualizarCadastroUI() {
+      renderMarcarCadastrados(); // a tela de entrada mostra a mesma lista
       const c = document.getElementById('listaCadastro');
       if (!c) return;
       const lista = listaCadastrada();
@@ -2363,10 +2380,6 @@
       const q = semAcento(texto.trim());
       if (!q) return [];
       return listaCadastrada().filter(n => semAcento(n).split(/\s+/).some(p => p.startsWith(q)));
-    }
-
-    function sugestoesPara(texto) {
-      return filtrarLista(texto).filter(n => !selecionadosSorteio.includes(n)).slice(0, 15);
     }
 
     // Acha o jogador da lista para um nome vindo do grupo:
@@ -2461,58 +2474,97 @@
       if (cb) cb(quemResolvidos.slice());
     }
 
-    function buscarJogador() {
-      const inp = document.getElementById('buscaJogador');
-      const box = document.getElementById('sugestoesJogador');
-      const achados = sugestoesPara(inp.value);
-      if (!inp.value.trim()) { box.innerHTML = ''; return; }
-      box.innerHTML = achados.length
-        ? achados.map(n => `<button class="chip-sugestao" onclick="selecionarJogador('${String(n).replace(/'/g, "\\'")}')">${n}</button>`).join('')
-        : '<span class="vazio" style="margin:0;">Nenhum nome na lista — Enter adiciona assim mesmo</span>';
+    // ===== Tela de entrada: aba "Cadastrados" (marcar) e aba "Colar lista" =====
+    let abaSetup = null; // null = ainda não escolhida: abre em Cadastrados se houver alguém cadastrado
+    let nomesMarcarVisiveis = [];
+
+    function mudarAbaSetup(aba) {
+      abaSetup = aba;
+      renderAbaSetup();
     }
 
-    // Enter: pega a primeira sugestão; se não houver, adiciona o nome digitado
-    function adicionarDaBusca() {
-      const inp = document.getElementById('buscaJogador');
-      const achados = sugestoesPara(inp.value);
-      const nome = achados.length ? achados[0] : limparNome(inp.value);
-      if (nome) selecionarJogador(nome);
+    function renderAbaSetup() {
+      const aba = abaSetup || (listaCadastrada().length ? 'cadastrados' : 'colar');
+      const cad = document.getElementById('setupCadastrados'), col = document.getElementById('setupColar');
+      if (!cad || !col) return;
+      cad.style.display = aba === 'cadastrados' ? 'block' : 'none';
+      col.style.display = aba === 'colar' ? 'block' : 'none';
+      document.getElementById('abaSetupCadastrados').classList.toggle('ativo', aba === 'cadastrados');
+      document.getElementById('abaSetupColar').classList.toggle('ativo', aba === 'colar');
     }
 
-    function selecionarJogador(nome) {
-      if (!selecionadosSorteio.includes(nome)) selecionadosSorteio.push(nome);
-      const inp = document.getElementById('buscaJogador');
-      inp.value = '';
-      inp.focus();
-      buscarJogador();
-      renderSelecionados();
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    function removerSelecionado(nome) {
-      selecionadosSorteio = selecionadosSorteio.filter(n => n !== nome);
-      renderSelecionados();
-    }
-
-    function renderSelecionados() {
-      const c = document.getElementById('selecionadosJogador');
+    function renderMarcarCadastrados() {
+      const c = document.getElementById('listaMarcar');
       if (!c) return;
-      c.innerHTML = selecionadosSorteio.map(n =>
-        `<span class="chip">${n}<button onclick="removerSelecionado('${String(n).replace(/'/g, "\\'")}')" aria-label="Retirar ${n}">${icone('x', 14)}</button></span>`
-      ).join('');
+      const lista = listaCadastrada();
+      // Quem saiu do cadastro deixa de estar marcado
+      selecionadosSorteio = selecionadosSorteio.filter(n => lista.includes(n));
+      const filtro = (document.getElementById('buscaJogador') || {}).value || '';
+      nomesMarcarVisiveis = filtro.trim() ? filtrarLista(filtro) : lista;
+      if (!lista.length) {
+        c.innerHTML = '<p class="vazio" style="padding:14px 0;">Nenhum jogador cadastrado. Use <b>Colar lista</b> ou cadastre na aba Jogadores.</p>';
+      } else if (!nomesMarcarVisiveis.length) {
+        c.innerHTML = '<p class="vazio" style="padding:14px 0;">Ninguém com esse nome.</p>';
+      } else {
+        c.innerHTML = nomesMarcarVisiveis.map((n, i) => {
+          const marcado = selecionadosSorteio.includes(n);
+          return `<label class="marcar-linha${marcado ? ' marcado' : ''}"><input type="checkbox"${marcado ? ' checked' : ''} onchange="alternarMarcado(${i}, this.checked)"><span>${escHtml(n)}</span></label>`;
+        }).join('');
+      }
+      const qtd = document.getElementById('marcadosQtd');
+      if (qtd) qtd.textContent = selecionadosSorteio.length === 1 ? '1 marcado' : `${selecionadosSorteio.length} marcados`;
+      renderAbaSetup();
+      atualizarBotaoSortear();
+    }
+
+    function alternarMarcado(i, marcado) {
+      const nome = nomesMarcarVisiveis[i];
+      if (!nome) return;
+      selecionadosSorteio = selecionadosSorteio.filter(n => n !== nome);
+      if (marcado) selecionadosSorteio.push(nome);
+      renderMarcarCadastrados();
+    }
+
+    // Marcar todos / Limpar: valem para os nomes que aparecem (respeitam o filtro)
+    function marcarTodosCadastrados(marcar) {
+      const visiveis = new Set(nomesMarcarVisiveis);
+      selecionadosSorteio = selecionadosSorteio.filter(n => !visiveis.has(n));
+      if (marcar) selecionadosSorteio.push(...nomesMarcarVisiveis);
+      renderMarcarCadastrados();
+    }
+
+    // Marcados + colados, sem repetir
+    function nomesParaSortear() {
+      const inp = document.getElementById('inputNomes');
+      const colados = inp ? inp.value.split('\n').map(limparNome) : [];
+      return Array.from(new Set([...selecionadosSorteio, ...colados].filter(n => n.length > 0)));
+    }
+
+    function atualizarBotaoSortear() {
+      const btn = document.getElementById('btnSortearTexto');
+      if (!btn) return;
+      const total = nomesParaSortear().length;
+      btn.textContent = total
+        ? `Sortear ${total} ${total === 1 ? 'jogador' : 'jogadores'} (${porTime()} por time)`
+        : `Sortear times (${porTime()} por time)`;
     }
 
     function gerarSorteio() {
-      const texto = document.getElementById('inputNomes').value.trim();
-      // Nomes colados + nomes escolhidos na busca (sem repetir)
-      let nomes = Array.from(new Set([...texto.split('\n').map(limparNome), ...selecionadosSorteio].filter(n => n.length > 0)));
-      if (!nomes.length) return alert("Digite os nomes dos jogadores!");
+      const nomes = nomesParaSortear();
+      if (!nomes.length) return alert("Marque os jogadores ou cole os nomes!");
       // Cola a lista e já sorteia (nome conhecido vira o do cadastro; nome novo entra como está)
       resolverComPergunta(nomes, iniciarSorteio);
     }
 
     function iniciarSorteio(nomes) {
       if (nomes.length < porTime()) return alert(`Cadastre pelo menos ${porTime()} jogadores para formar 1 time!`);
-      selecionadosSorteio = []; renderSelecionados();
+      selecionadosSorteio = [];
+      const buscaMarcar = document.getElementById('buscaJogador'); if (buscaMarcar) buscaMarcar.value = '';
+      renderMarcarCadastrados();
 
       snapshotEstado();
       times = []; contadorTimes = 1;
