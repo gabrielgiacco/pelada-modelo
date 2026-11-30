@@ -159,7 +159,9 @@
     /* Alça + topo (X) ficam sempre visíveis, mesmo rolando a lista */
     .sheet-cabeca { position: sticky; top: -10px; z-index: 3; margin: -10px -16px 0; padding: 10px 16px 8px; background: var(--s1); touch-action: none; cursor: grab; }
     /* Expandido: altura segue a tela (barra do navegador aparecendo/sumindo não empurra o topo para fora) */
-    .sheet.expandida { height: calc(100% - 16px); max-height: none; }
+    /* dvh = área visível de verdade (vh conta a tela como se a barra do navegador estivesse escondida e corta o topo) */
+    .sheet { max-height: 92vh; max-height: 92dvh; }
+    .sheet.expandida { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
     .mes-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
     .mes-nav b { font-size: 0.95rem; text-transform: capitalize; }
     .mes-nav .btn-icone:disabled { opacity: .25; }
@@ -1803,7 +1805,8 @@
         const altura = sheet.getBoundingClientRect().height;
         arrastoSheet = {
           id: e.pointerId, y0: e.clientY, h0: altura,
-          natural: alturaNaturalSheet(sheet), max: sheet.parentElement.clientHeight - 16,
+          natural: alturaNaturalSheet(sheet),
+          max: (window.visualViewport ? window.visualViewport.height : sheet.parentElement.clientHeight) - 16,
           ultY: e.clientY, ultT: e.timeStamp, vel: 0
         };
         sheet.style.transition = 'none';
