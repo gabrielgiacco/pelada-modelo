@@ -290,6 +290,12 @@
     .tc-display { font-size: 28vw; font-weight: 700; letter-spacing: -.06em; line-height: 1; color: var(--ac); font-variant-numeric: tabular-nums; transition: color var(--t-medio); }
     .tc-display.baixo { color: var(--dg); animation: pulsar 1s ease-in-out infinite; }
     @media (orientation: landscape) { .tc-display { font-size: 42vh; } }
+    /* Celular deitado: os dois times em quadra lado a lado, e a fila (reservas) em 2 colunas */
+    @media (orientation: landscape) and (min-width: 600px) {
+      #mainContainer { max-width: 1100px; }
+      #timesJogando, #listaFila { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; align-items: start; }
+      #timesJogando > :not(.time), #listaFila > :not(.time) { grid-column: 1 / -1; } /* placar e avisos ocupam a largura toda */
+    }
     .tc-meio .progresso { max-width: 420px; margin: 18px auto 0; }
     .tc-botoes { display: flex; gap: 8px; width: 100%; max-width: 460px; }
     .tc-botoes button { flex: 1; }
