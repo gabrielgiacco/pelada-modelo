@@ -213,6 +213,10 @@
     .chip button { width: 22px; height: 22px; padding: 0; border: none; background: transparent; color: var(--dg); }
     .sugestoes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
     .chip-sugestao { padding: 7px 12px; font-size: 0.78rem; background: var(--s2); }
+    .chip-colete { padding: 7px 12px 7px 9px; font-size: 0.78rem; background: var(--s2); color: var(--mu); gap: 7px; }
+    .chip-colete i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); opacity: .3; }
+    .chip-colete.ativo { color: var(--tx); border-color: var(--c); }
+    .chip-colete.ativo i { opacity: 1; }
     .marcar-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 2px 6px; font-size: 0.78rem; color: var(--mu); }
     .marcar-topo b { color: var(--ac); }
     .link-acao { background: none; border: none; padding: 4px 2px; font-size: 0.78rem; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
@@ -966,8 +970,7 @@
       goleada: '0',          // vitória por X+ gols de diferença não conta no limite ('0' = desligado)
       empate: 'ambos',       // 'ambos' saem (par ou ímpar) | 'antigo' sai quem está há mais partidas em quadra
       maxTimes: '5',  // limite de times da pelada ('0' = sem limite)
-      modoTimes: 'cores',    // 'cores' (cada time com uma cor) | 'coletes' (só 2 lados; tudo na cor do app)
-      colete1: 'Colete', colete2: 'Sem colete'
+      coletes: 'azul,laranja,verde,vermelho,cinza' // coletes que a pelada tem (2 = rodízio; 3+ = cada time com a sua cor)
     };
     function porTime() { return Math.max(2, parseInt(config.porTime, 10) || 5); }
     function limiteSeguidas() { const n = parseInt(config.limiteSeguidas, 10); return n > 0 ? n : Infinity; }
@@ -1098,14 +1101,9 @@
         <div class="cfg-campo"><span>Cor do app</span><div class="cfg-cores" id="${p}cores">
           ${CORES_TEMA.map(c => `<button type="button" class="cfg-cor${c === config.cor ? ' ativa' : ''}" style="background:${c}" data-cor="${c}" onclick="escolherCor('${idAlvo}', this)"></button>`).join('')}
         </div></div>
-        <label class="cfg-campo"><span>Cores dos times</span><select id="${p}modoTimes" onchange="document.getElementById('${p}coletesBox').hidden = this.value !== 'coletes'">
-          <option value="cores"${config.modoTimes !== 'coletes' ? ' selected' : ''}>Várias cores (cada time com uma cor)</option>
-          <option value="coletes"${config.modoTimes === 'coletes' ? ' selected' : ''}>Só 2 coletes (tudo na cor do app)</option>
-        </select></label>
-        <div id="${p}coletesBox"${config.modoTimes === 'coletes' ? '' : ' hidden'}>
-          <label class="cfg-campo"><span>Nome do lado 1</span><input type="text" id="${p}colete1" value="${v('colete1')}" placeholder="Ex.: Colete" /></label>
-          <label class="cfg-campo"><span>Nome do lado 2</span><input type="text" id="${p}colete2" value="${v('colete2')}" placeholder="Ex.: Sem colete" /></label>
-        </div>
+        <div class="cfg-campo"><span>Coletes da pelada (toque para marcar)</span><div class="chips" id="${p}coletes" style="margin-top:6px">
+          ${ORDEM_CORES.map(c => `<button type="button" class="chip-colete${coresDisponiveis().includes(c) ? ' ativo' : ''}" data-cor="${c}" style="--c:${CORES[c].dot}" onclick="this.classList.toggle('ativo')"><i></i>${CORES[c].nome}</button>`).join('')}
+        </div><small class="texto-mu" style="display:block;margin:6px 0 0">Com 2 coletes, quem entra veste o colete de quem saiu. Com 3 ou mais, cada time tem a sua cor.</small></div>
         <label class="cfg-campo"><span>Jogadores por time</span><select id="${p}porTime">
           ${[3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => `<option value="${n}"${String(n) === String(config.porTime) ? ' selected' : ''}>${n} por time (${n}x${n})</option>`).join('')}
         </select></label>
@@ -1149,7 +1147,10 @@
     function lerConfigForm(idAlvo) {
       const p = idAlvo + '_';
       const val = k => { const e = document.getElementById(p + k); return e ? e.value.trim() : ''; };
-      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor', 'porTime', 'maxTimes', 'minutos', 'gols', 'limiteSeguidas', 'saidaLimite', 'goleada', 'empate', 'modoTimes', 'colete1', 'colete2'].forEach(k => { config[k] = val(k); });
+      ['nome', 'subtitulo', 'pixTipo', 'pixChave', 'pixNome', 'pixBanco', 'pixCidade', 'valor', 'porTime', 'maxTimes', 'minutos', 'gols', 'limiteSeguidas', 'saidaLimite', 'goleada', 'empate'].forEach(k => { config[k] = val(k); });
+      const coletes = [...document.querySelectorAll(`#${idAlvo}_coletes .chip-colete.ativo`)].map(b => b.dataset.cor);
+      if (coletes.length >= 2) config.coletes = coletes.join(',');
+      else if (document.getElementById(idAlvo + '_coletes')) alert('Marque pelo menos 2 coletes. Os coletes ficaram como estavam.');
       const cor = document.querySelector(`#${idAlvo}_cores .cfg-cor.ativa`);
       if (cor) config.cor = cor.dataset.cor;
     }
@@ -2893,50 +2894,63 @@
       laranja:  { nome: 'Laranja',  dot: '#f97316' },
       verde:    { nome: 'Verde',    dot: '#22c55e' },
       vermelho: { nome: 'Vermelho', dot: '#ef4444' },
-      cinza:    { nome: 'Cinza',    dot: '#9ca3af' }
+      amarelo:  { nome: 'Amarelo',  dot: '#eab308' },
+      cinza:    { nome: 'Cinza',    dot: '#9ca3af' },
+      semcolete:{ nome: 'Sem colete', dot: '#e5e5e5' }
     };
-    const ORDEM_CORES = ['azul', 'laranja', 'verde', 'vermelho', 'cinza'];
+    const ORDEM_CORES = ['azul', 'laranja', 'verde', 'vermelho', 'amarelo', 'cinza', 'semcolete'];
+    const COLETES_PADRAO = 'azul,laranja,verde,vermelho,cinza';
 
-    // Cor de um time: a escolhida (coresTimes) ou a padrão pela ordem de criação
+    // Coletes que a pelada tem (Config → Coletes da pelada), na ordem da lista
+    function coresDisponiveis() {
+      const sel = String(config.coletes || COLETES_PADRAO).split(',').filter(c => CORES[c]);
+      const lista = ORDEM_CORES.filter(c => sel.includes(c));
+      return lista.length >= 2 ? lista : COLETES_PADRAO.split(',');
+    }
+    // Só 2 coletes: rodízio (quem entra veste o colete de quem saiu)
+    function modoColetes() { return coresDisponiveis().length === 2; }
+
+    // Cor de um time. Com 3+ coletes: a escolhida (coresTimes) ou a padrão pela ordem de criação.
+    // Com 2: os dois em quadra dividem os coletes (quem fica mantém o seu); na fila, sem colete (null).
     function corDoTime(id) {
-      if (coresTimes[id] && CORES[coresTimes[id]]) return coresTimes[id];
-      const i = ((Number(id) - 1) % ORDEM_CORES.length + ORDEM_CORES.length) % ORDEM_CORES.length;
-      return ORDEM_CORES[i];
+      const cores = coresDisponiveis();
+      if (cores.length === 2) return coleteDoRodizio(id, cores);
+      if (cores.includes(coresTimes[id])) return coresTimes[id];
+      const i = ((Number(id) - 1) % cores.length + cores.length) % cores.length;
+      return cores[i];
+    }
+    function coleteDoRodizio(id, [k1, k2]) {
+      if (times.length < 2) return k1;
+      times.slice(2).forEach(t => { delete coresTimes[t.id]; }); // foi para a fila: tira o colete
+      const a = times[0].id, b = times[1].id;
+      if (id !== a && id !== b) return null;
+      const ok = v => v === k1 || v === k2;
+      const outro = v => v === k1 ? k2 : k1;
+      let ca = ok(coresTimes[a]) ? coresTimes[a] : null, cb = ok(coresTimes[b]) ? coresTimes[b] : null;
+      if (!ca && !cb) { ca = k1; cb = k2; }
+      else if (!ca) ca = outro(cb);
+      else if (!cb || cb === ca) cb = outro(ca);
+      coresTimes[a] = ca; coresTimes[b] = cb; // guarda (já sincroniza com os outros celulares)
+      return id === a ? ca : cb;
+    }
+
+    // Nome e cor de um time para mostrar (placar, cartão, comemoração)
+    function timeVisual(id) {
+      const k = corDoTime(id);
+      if (k) return { nome: CORES[k].nome, cor: CORES[k].dot };
+      const pos = times.findIndex(t => t.id === id);
+      return { nome: pos >= 2 ? `${pos - 1}º da fila` : 'Time', cor: '#8a8a8a' };
     }
 
     function nomeTime(id) {
-      return modoColetes() ? timeVisual(id).nome : `Time ${CORES[corDoTime(id)].nome}`;
-    }
-
-    // ----- MODO 2 COLETES (Config → Cores dos times) -----
-    function modoColetes() { return config.modoTimes === 'coletes'; }
-    function nomeColete(n) { return (n === 1 ? config.colete1 : config.colete2) || (n === 1 ? 'Colete' : 'Sem colete'); }
-    // Colete (1 ou 2) de um time em quadra; 0 = não está em quadra. Quem fica mantém o colete,
-    // quem entra veste o do time que saiu. Guardado em coresTimes ('colete1'/'colete2'), que já sincroniza.
-    function coleteDo(id) {
-      if (times.length < 2) return 0;
-      times.slice(2).forEach(t => { if (/^colete/.test(coresTimes[t.id] || '')) delete coresTimes[t.id]; }); // na fila tira o colete
-      const a = times[0].id, b = times[1].id;
-      if (id !== a && id !== b) return 0;
-      const num = v => v === 'colete1' ? 1 : v === 'colete2' ? 2 : 0;
-      let ca = num(coresTimes[a]), cb = num(coresTimes[b]);
-      if (!ca && !cb) { ca = 1; cb = 2; }
-      else if (!ca) ca = cb === 1 ? 2 : 1;
-      else if (!cb || cb === ca) cb = ca === 1 ? 2 : 1;
-      coresTimes[a] = 'colete' + ca; coresTimes[b] = 'colete' + cb;
-      return id === a ? ca : cb;
-    }
-    // Nome e cor de um time para mostrar (placar, cartão, comemoração)
-    function timeVisual(id) {
-      if (!modoColetes()) { const c = CORES[corDoTime(id)]; return { nome: c.nome, cor: c.dot }; }
-      const n = coleteDo(id);
-      const pos = times.findIndex(t => t.id === id);
-      return { nome: n ? nomeColete(n) : (pos >= 2 ? `${pos - 1}º da fila` : 'Time'), cor: config.cor || '#c6ff00' };
+      const k = corDoTime(id);
+      if (!k) return timeVisual(id).nome;
+      return k === 'semcolete' ? CORES[k].nome : `Time ${CORES[k].nome}`;
     }
 
     // Admin define a cor de um time; se a cor já estiver em uso, troca com o outro time (mantém distintas)
     function definirCorTime(id, cor) {
-      if (!CORES[cor]) return;
+      if (!coresDisponiveis().includes(cor) || modoColetes()) return;
       const atual = corDoTime(id);
       if (atual === cor) return;
       snapshotEstado();
@@ -2950,16 +2964,15 @@
 
     // Bolinhas de cor que o admin toca para escolher a cor do time
     function renderSeletorCor(id) {
-      if (modoColetes()) return '';
+      if (modoColetes()) return ''; // 2 coletes: automático (rodízio)
       const atual = corDoTime(id);
-      return `<div class="cores">${ORDEM_CORES.map(c =>
+      return `<div class="cores">${coresDisponiveis().map(c =>
         `<button class="cor-bolinha${c === atual ? ' ativa' : ''}" style="--c:${CORES[c].dot}" title="${CORES[c].nome}" aria-label="Cor ${CORES[c].nome}" onclick="definirCorTime(${id}, '${c}')"></button>`
       ).join('')}</div>`;
     }
 
     function renderQuadradinho(id) {
-      if (modoColetes()) return '';
-      return `<span class="quadradinho" style="--c:${CORES[corDoTime(id)].dot}"></span>`;
+      return `<span class="quadradinho" style="--c:${timeVisual(id).cor}"></span>`;
     }
 
     function renderPlacar(timeA, timeB) {
