@@ -154,7 +154,12 @@
     .sheet-fundo.aberto { opacity: 1; visibility: visible; transition: opacity var(--t-medio) ease; }
     .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: var(--s1); border: 1px solid var(--ln2); border-bottom: none; border-radius: 26px 26px 0 0; padding: 10px 16px 32px; transform: translateY(100%); transition: transform 420ms var(--mola); }
     .sheet-fundo.aberto .sheet { transform: none; }
-    .sheet-alca { width: 40px; height: 4px; border-radius: 2px; background: var(--ln2); margin: 0 auto 12px; }
+    .sheet-alca { position: relative; width: 40px; height: 4px; border-radius: 2px; background: var(--ln2); margin: 0 auto 12px; }
+    .sheet-alca::before { content: ''; position: absolute; inset: -14px -80px; } /* área maior para pegar com o dedo */
+    .sheet-alca, .sheet-topo { touch-action: none; cursor: grab; }
+    .mes-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .mes-nav b { font-size: 0.95rem; text-transform: capitalize; }
+    .mes-nav .btn-icone:disabled { opacity: .25; }
     .sheet-topo { display: flex; justify-content: space-between; align-items: center; }
     .sheet-topo h2 { font-size: 1.35rem; letter-spacing: -.02em; }
     .abas { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 0 16px; }
@@ -406,6 +411,17 @@
         <div class="stat"><small>Artilheiro da pelada</small><div class="stat-valor" id="topArtilheiro">—</div></div>
         <div class="rotulo">Artilharia <span>zera a cada pelada</span></div><ul class="ranking" id="rankingArtilhariaList"></ul>
         <button class="btn-whats btn-bloco" style="margin-top:14px;" onclick="enviarArtilharia()"><span data-icone="message" data-tam="16"></span>Enviar artilharia (WhatsApp)</button>
+
+        <div class="rotulo" style="margin-top:28px">Ranking do mês <span id="mesQtdPeladas"></span></div>
+        <div class="mes-nav">
+          <button class="btn-icone" onclick="mudarMesRelatorio(-1)" aria-label="Mês anterior"><span data-icone="chevron-left"></span></button>
+          <b id="mesRelatorioNome"></b>
+          <button class="btn-icone" id="btnMesSeguinte" onclick="mudarMesRelatorio(1)" aria-label="Próximo mês"><span data-icone="chevron-right"></span></button>
+        </div>
+        <ul class="ranking" id="rankingMesList"></ul>
+        <div class="rotulo">Artilheiro de cada pelada</div>
+        <div id="artilheiroPorPelada"></div>
+        <button class="btn-whats btn-bloco" style="margin-top:14px;" onclick="enviarRankingMes()"><span data-icone="message" data-tam="16"></span>Enviar ranking do mês (WhatsApp)</button>
       </div>
 
       <!-- Histórico -->
@@ -648,7 +664,9 @@
       'message': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
       'settings': '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
       'shuffle': '<path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.45-7.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.97a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.04a4 4 0 0 1-3.3-1.8l-.36-.45"/>',
-      'bell-off': '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/>'
+      'chevron-left': '<path d="m15 18-6-6 6-6"/>',
+      'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+      'bell-off':'<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/>'
     };
 
     function icone(nome, tamanho = 18) {
@@ -1570,8 +1588,8 @@
       } else {
         lista.push({ id: Date.now(), data: dataLocalISO(), resumo });
       }
-      // guarda só as 10 últimas para não encher o celular
-      gravarHistorico(lista.sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id).slice(0, 10));
+      // guarda as 60 últimas (dá para o ranking do mês mesmo com várias peladas por semana; cada uma é pequena)
+      gravarHistorico(lista.sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id).slice(0, 60));
       return true;
     }
 
@@ -1739,8 +1757,85 @@
     }
 
     function fecharMenu() {
-      document.getElementById('menuModal').classList.remove('aberto');
+      const fundo = document.getElementById('menuModal'), sheet = fundo.querySelector('.sheet');
+      arrastoSheet = null;
+      sheet.style.transition = ''; sheet.style.transform = ''; // desce a partir de onde o dedo soltou
+      fundo.classList.remove('aberto');
+      // Depois de fechar, volta ao tamanho normal (a próxima abertura não começa expandida)
+      setTimeout(() => {
+        if (fundo.classList.contains('aberto')) return;
+        sheet.classList.remove('expandida');
+        sheet.style.height = ''; sheet.style.maxHeight = '';
+      }, 450);
     }
+
+    // ----- Painel de arrastar: puxa pela alça/topo para cima (expande) ou para baixo (volta/fecha) -----
+    let arrastoSheet = null;
+    function alturaNaturalSheet(sheet) {
+      const h = sheet.style.height, m = sheet.style.maxHeight;
+      sheet.style.height = ''; sheet.style.maxHeight = '';
+      const natural = sheet.getBoundingClientRect().height;
+      sheet.style.height = h; sheet.style.maxHeight = m;
+      return natural;
+    }
+    function encaixarSheet(sheet, expandir, natural, max) {
+      sheet.style.transition = 'transform 420ms var(--mola), height 320ms var(--suave)';
+      sheet.style.transform = '';
+      sheet.style.maxHeight = 'none';
+      sheet.style.height = (expandir ? max : natural) + 'px';
+      sheet.classList.toggle('expandida', expandir);
+      if (!expandir) setTimeout(() => {
+        if (arrastoSheet || sheet.classList.contains('expandida')) return;
+        sheet.style.height = ''; sheet.style.maxHeight = ''; sheet.style.transition = '';
+      }, 340);
+    }
+    function prepararArrastoSheet() {
+      const sheet = document.querySelector('#menuModal .sheet');
+      if (!sheet) return;
+      sheet.addEventListener('pointerdown', e => {
+        if (!e.target.closest('.sheet-alca, .sheet-topo') || e.target.closest('button')) return;
+        const altura = sheet.getBoundingClientRect().height;
+        arrastoSheet = {
+          id: e.pointerId, y0: e.clientY, h0: altura,
+          natural: alturaNaturalSheet(sheet), max: window.innerHeight - 16,
+          ultY: e.clientY, ultT: e.timeStamp, vel: 0
+        };
+        sheet.style.transition = 'none';
+        sheet.style.maxHeight = 'none';
+        sheet.style.height = altura + 'px';
+        try { sheet.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      sheet.addEventListener('pointermove', e => {
+        const a = arrastoSheet;
+        if (!a || e.pointerId !== a.id) return;
+        const dt = e.timeStamp - a.ultT;
+        if (dt > 0) a.vel = (e.clientY - a.ultY) / dt; // px/ms (positivo = descendo)
+        a.ultY = e.clientY; a.ultT = e.timeStamp;
+        const alvo = a.h0 - (e.clientY - a.y0);
+        if (alvo >= a.natural) {
+          sheet.style.height = Math.min(alvo, a.max) + 'px';
+          sheet.style.transform = 'none';
+        } else { // abaixo do tamanho normal: o painel desce inteiro
+          sheet.style.height = a.natural + 'px';
+          sheet.style.transform = `translateY(${a.natural - alvo}px)`;
+        }
+      });
+      const soltar = e => {
+        const a = arrastoSheet;
+        if (!a || e.pointerId !== a.id) return;
+        arrastoSheet = null;
+        // Gesto cancelado pelo navegador: volta para como estava
+        if (e.type === 'pointercancel') return encaixarSheet(sheet, sheet.classList.contains('expandida'), a.natural, a.max);
+        const alvo = a.h0 - (e.clientY - a.y0);
+        if (alvo < a.natural && (a.natural - alvo > 90 || a.vel > 0.5)) return fecharMenu();
+        const meio = (a.natural + a.max) / 2;
+        const expandir = a.vel < -0.4 || (a.vel <= 0.4 && alvo > meio);
+        encaixarSheet(sheet, expandir, a.natural, a.max);
+      };
+      sheet.addEventListener('pointerup', soltar);
+      sheet.addEventListener('pointercancel', soltar);
+    }
+    document.addEventListener('DOMContentLoaded', prepararArrastoSheet);
 
     const ABAS = {
       pagantes:  { botao: 'tabPagantesBtn',  view: 'abaPagantesView',  carregar: () => { atualizarListaPagantesUI(); atualizarMensalistasUI(); } },
@@ -2076,6 +2171,77 @@
         ? `${art[0]} <em>· ${plural(golsJogadores[art[0]], 'gol', 'gols')}</em>`
         : 'Sem gols ainda';
       document.getElementById('rankingArtilhariaList').innerHTML = renderRanking(golsJogadores, art);
+      renderRelatorioMes();
+    }
+
+    // ----- Ranking do mês: soma os gols das peladas arquivadas no mês + a de hoje (se já tem gol) -----
+    let mesRelatorio = null; // 'AAAA-MM'; null = mês atual
+    function mesAtualISO() { return dataLocalISO().slice(0, 7); }
+    function nomeMes(mes) {
+      const [a, m] = mes.split('-').map(Number);
+      return new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    }
+    function mudarMesRelatorio(delta) {
+      const [a, m] = (mesRelatorio || mesAtualISO()).split('-').map(Number);
+      const d = new Date(a, m - 1 + delta, 1);
+      const novo = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (novo > mesAtualISO()) return;
+      mesRelatorio = novo;
+      renderRelatorioMes();
+    }
+    function peladasDoMes(mes) {
+      const lista = lerHistorico()
+        .filter(h => h && h.resumo && (h.data || '').startsWith(mes))
+        .map(h => ({ data: h.data, id: h.id || 0, gols: h.resumo.golsJogadores || {}, atual: false }));
+      if (mes === mesAtualISO() && ordenarPorValor(golsJogadores).length) {
+        lista.push({ data: dataLocalISO(), id: Infinity, gols: golsJogadores, atual: true });
+      }
+      return lista.sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+    }
+    function golsSomados(peladas) {
+      const t = {};
+      peladas.forEach(p => Object.keys(p.gols).forEach(n => { if (p.gols[n] > 0) t[n] = (t[n] || 0) + p.gols[n]; }));
+      return t;
+    }
+    // Artilheiro(s) de uma pelada — empate mostra todos
+    function artilheirosDe(gols) {
+      const art = ordenarPorValor(gols);
+      if (!art.length) return null;
+      const max = gols[art[0]];
+      return { nomes: art.filter(n => gols[n] === max), gols: max };
+    }
+    function renderRelatorioMes() {
+      const mes = mesRelatorio || mesAtualISO();
+      const peladas = peladasDoMes(mes);
+      const total = golsSomados(peladas);
+      document.getElementById('mesRelatorioNome').textContent = nomeMes(mes);
+      document.getElementById('btnMesSeguinte').disabled = mes >= mesAtualISO();
+      document.getElementById('mesQtdPeladas').textContent = plural(peladas.length, 'pelada', 'peladas');
+      document.getElementById('rankingMesList').innerHTML = renderRanking(total, ordenarPorValor(total));
+      document.getElementById('artilheiroPorPelada').innerHTML = peladas.length
+        ? peladas.slice().reverse().map(p => {
+            const a = artilheirosDe(p.gols);
+            const dia = p.data.split('-').reverse().slice(0, 2).join('/') + (p.atual ? ' · hoje' : '');
+            return `<div class="ranking-item"><span style="color:var(--mu)">${dia}</span><strong>${a ? `${a.nomes.map(escaparHtml).join(', ')} (${plural(a.gols, 'gol', 'gols')})` : '—'}</strong></div>`;
+          }).join('')
+        : '<p class="vazio">Nenhuma pelada neste mês.</p>';
+    }
+    function enviarRankingMes() {
+      const mes = mesRelatorio || mesAtualISO();
+      const peladas = peladasDoMes(mes);
+      const total = golsSomados(peladas);
+      const art = ordenarPorValor(total);
+      if (!art.length) return alert('Ninguém fez gol neste mês ainda.');
+      const medalhas = ['🥇', '🥈', '🥉'];
+      let msg = tituloWhats();
+      msg += `🏆 *Artilharia de ${nomeMes(mes)}* (${plural(peladas.length, 'pelada', 'peladas')}):\n`;
+      art.forEach((n, i) => { msg += `${medalhas[i] || `${i + 1}.`} ${n} — ${plural(total[n], 'gol', 'gols')}\n`; });
+      msg += `\n⚽ *Artilheiro de cada pelada:*\n`;
+      peladas.forEach(p => {
+        const a = artilheirosDe(p.gols);
+        msg += `${p.data.split('-').reverse().slice(0, 2).join('/')} — ${a ? `${a.nomes.join(', ')} (${plural(a.gols, 'gol', 'gols')})` : 'sem gols'}\n`;
+      });
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
 
     // --------------------------------
