@@ -1590,6 +1590,23 @@
         try { history.replaceState(null, '', location.pathname); } catch (e) {}
       }
 
+      // Abriu pelo link de boas-vindas (?c=CODIGO): ativa esse código direto
+      const codigoLink = String(q.get('c') || '').trim().toUpperCase();
+      if (codigoLink) {
+        try { history.replaceState(null, '', location.pathname); } catch (e) {}
+        const outroDono = ehDono() && acesso.codigo !== codigoLink;
+        if (!(acesso && acesso.codigo === codigoLink) &&
+            (!outroDono || confirm(`Abrir o app com o código ${codigoLink}? A pelada atual continua salva: para voltar, use o código dela.`))) {
+          // Estava em outra pelada (link de alguém ou outro código): começa limpo, a antiga continua no servidor
+          if (acesso) {
+            [STORAGE_KEY, HISTORICO_KEY, CONFIG_KEY].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+            config = Object.assign({}, CONFIG_PADRAO);
+          }
+          acesso = { codigo: codigoLink, papel: 'dono' };
+          salvarAcesso();
+        }
+      }
+
       try {
         const local = JSON.parse(localStorage.getItem(STORAGE_KEY));
         if (local && typeof local === 'object') {

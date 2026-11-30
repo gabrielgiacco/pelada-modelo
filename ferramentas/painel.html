@@ -207,8 +207,10 @@
   }
   function enviarBoasVindas(codigo) {
     const c = clientes.find(x => x.codigo === codigo) || {};
-    const link = document.getElementById('linkApp').value.trim() || '(link do app)';
-    abrirWhats(c.contato, `Olá${c.cliente ? ' ' + c.cliente.split(' ')[0] : ''}! ⚽\n\nSeu app da pelada está liberado.\n\n1) Abra: ${link}\n2) Digite o código: *${codigo}*\n3) Configure nome, Pix e jogadores.\n\nPara instalar no celular: Android, menu ⋮ → Instalar app. iPhone, Compartilhar → Adicionar à Tela de Início.`);
+    const base = document.getElementById('linkApp').value.trim();
+    // O link já leva o código: o app abre ativando direto (mesmo em celular que estava na pelada de outra pessoa)
+    const link = base ? `${base}${base.includes('?') ? '&' : '?'}c=${encodeURIComponent(codigo)}` : '(link do app)';
+    abrirWhats(c.contato, `Olá${c.cliente ? ' ' + c.cliente.split(' ')[0] : ''}! ⚽\n\nSeu app da pelada está liberado.\n\n1) Abra: ${link}\n2) Se pedir o código, digite: *${codigo}*\n3) Configure nome, Pix e jogadores.\n\nPara instalar no celular: Android, menu ⋮ → Instalar app. iPhone, Compartilhar → Adicionar à Tela de Início.`);
   }
   function cobrar(codigo) {
     const c = clientes.find(x => x.codigo === codigo); if (!c) return;
