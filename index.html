@@ -2493,10 +2493,6 @@
       document.getElementById('abaSetupColar').classList.toggle('ativo', aba === 'colar');
     }
 
-    function escHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
     function renderMarcarCadastrados() {
       const c = document.getElementById('listaMarcar');
       if (!c) return;
@@ -2512,7 +2508,7 @@
       } else {
         c.innerHTML = nomesMarcarVisiveis.map((n, i) => {
           const marcado = selecionadosSorteio.includes(n);
-          return `<label class="marcar-linha${marcado ? ' marcado' : ''}"><input type="checkbox"${marcado ? ' checked' : ''} onchange="alternarMarcado(${i}, this.checked)"><span>${escHtml(n)}</span></label>`;
+          return `<label class="marcar-linha${marcado ? ' marcado' : ''}"><input type="checkbox"${marcado ? ' checked' : ''} onchange="alternarMarcado(${i}, this.checked)"><span>${escaparHtml(n)}</span></label>`;
         }).join('');
       }
       const qtd = document.getElementById('marcadosQtd');
